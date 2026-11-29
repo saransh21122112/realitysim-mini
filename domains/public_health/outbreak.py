@@ -32,6 +32,14 @@ class OutbreakScenario(Scenario):
     aliases = {"population": ("population of", "people"), "beds": ("beds",), "initial_cases": ("initial cases",),
                "days": ("days",), "budget": ("budget",)}
     constraints = ("budget",)
+    visuals = {"scenery": "none", "props": [
+        {"type": "crowd", "label": "Population", "unit": "person", "total": "population", "offset": [-8, 4],
+         "groups": [{"gauge": "Active cases", "label": "Infected now", "color": "#ff3b52"},
+                    {"gauge": "Still susceptible", "label": "Not yet infected", "color": "#3d8bff"}],
+         "rest": {"label": "Recovered or immune", "color": "#35e08a"}},
+        {"type": "slots", "label": "Hospital beds", "unit": "bed", "gauge": "Bed demand", "capacity": "beds",
+         "offset": [11, 4], "color": "#ffd60a"},
+    ]}
     metrics = (
         MetricSpec("total_cost", "Total cost incl. overflow", "$", converge=True, role="objective"),
         MetricSpec("operating_cost", "Programme cost", "$", role="cost"),

@@ -60,6 +60,10 @@ class Intervention:
 NODE_SHAPES = ("block", "hall", "towers", "stack", "beacon", "orb")
 MOVER_SHAPES = ("truck", "packet", "orb", "person", "dart")
 EFFECTS = ("rain",)
+# 3D pieces a topic can combine. Each shows real recorded values:
+#   racks: a stock level filling shelves        line: items or people waiting
+#   slots: stations (desks, bays, beds), free or occupied     crowd: a population split into groups
+PROP_TYPES = ("racks", "line", "slots", "crowd")
 
 
 class Conditions:
@@ -154,7 +158,11 @@ class Scenario(ABC):
     # How the chamber draws this topic. Anything not declared gets a neutral default.
     #   {"scenery": "city" | "none",
     #    "nodes":  {kind: {"shape": NODE_SHAPES, "color": "#rrggbb"}},
-    #    "movers": {kind: {"shape": MOVER_SHAPES, "color": "#rrggbb", "idle": "stay" | "hide"}}}
+    #    "movers": {kind: {"shape": MOVER_SHAPES, "color": "#rrggbb", "idle": "stay" | "hide"}},
+    #    "props":  [{"type": PROP_TYPES, "label": str, "unit": "box", "gauge": gauge label,
+    #                "at": node id or None, "offset": [x, z], "color": "#rrggbb",
+    #                "capacity": parameter name (slots) | "total": parameter name (crowd),
+    #                "groups": [{"gauge", "label", "color"}], "rest": {"label", "color"}  (crowd)}]}
     visuals: ClassVar[dict] = {}
     constraints: ClassVar[tuple[str, ...]] = ()  # settings that are limits or targets
     order: ClassVar[int] = 100                   # position in menus within its domain

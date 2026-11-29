@@ -27,6 +27,12 @@ you upload demand history. Each scenario's full assumption list is also shown in
   stricter success requirement. Tuning still minimises mean cost and does not know about the limits.
 - **Timed changes** apply from their time onward and never alter earlier history (tested per scenario).
 
+## 3D layouts
+Pieces (racks, queues, slots, crowds) draw recorded values only. Large quantities are scaled and the scale is
+shown, so counting figures on screen gives a rounded value; the label has the exact one. Positions are schematic.
+Crowd figures are not individuals: the outbreak model is well-mixed and has no spatial spread, so where a colour
+appears means nothing. Delivery routing keeps its map instead.
+
 ## Scenarios
 - **Routing.** SimPy vehicles, dock queues, three planners (nearest neighbour, deadline-first, Clarke-Wright).
   Travel = distance / speed x rush-hour curve x lognormal city, zone and road factors. Plans are fixed in the

@@ -46,7 +46,10 @@ class SupportQueueScenario(Scenario):
     ]
 
     order = 1
-    visuals = {'scenery': 'none', 'nodes': {'customer': {'shape': 'orb', 'color': '#e6eefc'}, 'facility': {'shape': 'block', 'color': '#22c1b5'}}, 'movers': {'ticket': {'shape': 'dart', 'color': '#ff5fd2', 'idle': 'hide'}}}
+    visuals = {'scenery': 'none', 'nodes': {'customer': {'shape': 'orb', 'color': '#e6eefc'}, 'facility': {'shape': 'block', 'color': '#22c1b5'}}, 'movers': {'ticket': {'shape': 'dart', 'color': '#ff5fd2', 'idle': 'hide'}}, 'props': [
+        {'type': 'line', 'label': 'Tickets waiting', 'gauge': 'Waiting tickets', 'unit': 'ticket', 'at': 'DESK', 'offset': [-9, 5], 'color': '#ff5fd2', 'shape': 'person'},
+        {'type': 'slots', 'label': 'Agents', 'gauge': 'Busy agents', 'unit': 'agent', 'at': 'DESK', 'offset': [3, 7], 'capacity': 'agents', 'color': '#22c1b5'},
+    ]}
     constraints = ('budget', 'target_within', 'wait_target_minutes')
     example = 'support desk with 5 agents and 30 tickets per hour'
     keywords = ("support desk", "help desk", "tickets", "service desk", "queue")
@@ -65,10 +68,11 @@ class SupportQueueScenario(Scenario):
     def simulate(self, p, ctx, w, strategy_id, knobs, rec=None, events=()):
         env = simpy.Environment()
         queue = simpy.PriorityStore(env)
-        waits, busy = [], [0.0]
+        waits, busy, serving = [], [0.0], [0]
         if rec:
-            rec.node("IN", 8, 20, "customer", "Incoming tickets")
+            rec.node("IN", 12, 20, "customer", "Incoming tickets")
             rec.node("DESK", 28, 20, "facility", "Support desk")
+            rec.gauge("Busy agents", 0, 0, p.agents + 1, "DESK", high=None)
             rec.edge("IN", "DESK")
 
         def arrivals():
@@ -88,7 +92,13 @@ class SupportQueueScenario(Scenario):
                     return
                 waits.append(env.now - w["arrive"][i])
                 busy[0] += max(0.0, min(env.now + w["handle"][i], p.hours) - env.now)
+                serving[0] += 1
+                if rec:
+                    rec.gauge("Busy agents", env.now, serving[0], p.agents + 1, "DESK", high=None)
                 yield env.timeout(w["handle"][i])
+                serving[0] -= 1
+                if rec:
+                    rec.gauge("Busy agents", env.now, serving[0], p.agents + 1, "DESK", high=None)
 
         env.process(arrivals())
         for _ in range(p.agents):

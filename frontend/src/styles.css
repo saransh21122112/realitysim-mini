@@ -239,3 +239,5 @@ textarea { font: inherit; color: var(--text); background: var(--field); border: 
 .pending ul { margin: .3rem 0 .6rem; padding-left: 1.2rem; }
 .chat-log + .pending { margin-top: 0; }
 @media (max-width: 900px) { .chat-log { max-height: 24vh; } }
+
+.map-label.piece-label { white-space: pre; text-align: center; border-radius: 10px; padding: .2rem .6rem; line-height: 1.35; }

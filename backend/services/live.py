@@ -84,6 +84,9 @@ class LiveSim:
     # -- state sent to the viewer
     def world_message(self) -> dict:
         return {"type": "world", "scenario_id": self.scenario.id, "visuals": self.scenario.visuals,
+                # strategy settings may set capacities (for example how many desks this strategy staffs)
+                "sizes": {**{k: v for k, v in self.params.items() if isinstance(v, (int, float))},
+                          **getattr(self.scenario, "lever_values", lambda _id, _k: {})(self.spec.id, self.knobs)},
                 "time_unit": self.scenario.time_unit, "duration": self.duration, "change_limit": self.limit,
                 "strategy": self.spec.id, "knobs": self.knobs, "params": self.params, "seed": self.seed,
                 "run": self.run, "changes": self.events, "nodes": self.trace["nodes"],

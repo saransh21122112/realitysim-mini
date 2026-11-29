@@ -76,6 +76,7 @@ export class Chamber {
     this.buildTable();
     this.world = new THREE.Group();
     this.scene.add(this.world);
+    this.home = { position: new THREE.Vector3(0, 40, 54), target: new THREE.Vector3(0, -5, 4) };
     this.dust = null;
     this.tickers = new Set();
 
@@ -184,11 +185,27 @@ export class Chamber {
     this.scene.add(table);
   }
 
+  /** Choose the default view so a topic's contents fill the screen above the controls. null = whole table. */
+  frameContent(box) {
+    if (!box) this.home = { position: new THREE.Vector3(0, 40, 54), target: new THREE.Vector3(0, -5, 4) };
+    else {
+      const width = box.max.x - box.min.x, depth = box.max.z - box.min.z;
+      // on wide screens the live readout occupies a column on the left: fit into what is left, kept centred
+      const { clientWidth: w = 1, clientHeight: h = 1 } = this.container;
+      const aspect = Math.max(w > 900 ? (w - 2 * 275) / h : w / h, 0.4);
+      const distance = THREE.MathUtils.clamp(Math.max((width * 1.4) / aspect, depth * 1.75, (box.max.y + depth * 0.5) * 2.4), 34, 80);
+      // aim in front of the contents: that lifts them clear of the console at the bottom
+      const target = new THREE.Vector3((box.min.x + box.max.x) / 2, 0, (box.min.z + box.max.z) / 2 + distance * 0.1);
+      this.home = { target, position: new THREE.Vector3(0, 0.66, 0.75).normalize().multiplyScalar(distance).add(target) };
+    }
+    this.resetView();
+  }
+
   resetView() {
     this.controls.enableDamping = false;
     this.controls.update(); // spends any leftover drag or zoom momentum before repositioning
-    this.camera.position.set(0, 40, 54);
-    this.controls.target.set(0, -5, 4);
+    this.camera.position.copy(this.home.position);
+    this.controls.target.copy(this.home.target);
     this.controls.update();
     this.controls.enableDamping = true;
   }

@@ -80,7 +80,10 @@ class FleetScenario(Scenario):
         Intervention("weather", "Bad weather severity", 0, 1, 0.6, effect="rain"),
     )
     order = 4
-    visuals = {'scenery': 'none', 'nodes': {'warehouse': {'shape': 'hall', 'color': '#3d8bff'}, 'supplier': {'shape': 'towers', 'color': '#a67cff'}, 'facility': {'shape': 'block', 'color': '#22c1b5'}, 'customer': {'shape': 'beacon', 'color': '#e6eefc'}}, 'movers': {'vehicle': {'shape': 'truck', 'color': '#ffd60a', 'idle': 'stay'}}}
+    visuals = {'scenery': 'none', 'nodes': {'warehouse': {'shape': 'hall', 'color': '#3d8bff'}, 'supplier': {'shape': 'towers', 'color': '#a67cff'}, 'facility': {'shape': 'block', 'color': '#22c1b5'}, 'customer': {'shape': 'beacon', 'color': '#e6eefc'}}, 'movers': {'vehicle': {'shape': 'truck', 'color': '#ffd60a', 'idle': 'stay'}}, 'props': [
+        {'type': 'line', 'label': 'Jobs waiting', 'gauge': 'Jobs waiting', 'unit': 'job', 'at': 'DEPOT', 'offset': [-13, 14], 'color': '#ff5fd2'},
+        {'type': 'slots', 'label': 'Workshop bays', 'gauge': 'Bays in use', 'unit': 'bay', 'at': 'SHOP', 'offset': [11, 1], 'capacity': 'maintenance_bays', 'color': '#ffd60a'},
+    ]}
     constraints = ('budget', 'target_completion')
     example = 'fleet maintenance for 25 trucks and 28 drivers'
     keywords = ("fleet", "maintenance", "utilisation", "utilization", "drivers")
@@ -127,6 +130,7 @@ class FleetScenario(Scenario):
         if rec:
             rec.node("DEPOT", 20, 20, "warehouse", "Fleet depot")
             rec.node("SHOP", 20, 6, "facility", "Workshop")
+            rec.gauge("Bays in use", 0, 0, p.maintenance_bays, "SHOP", high=None)
             rec.edge("DEPOT", "SHOP")
             for i in range(areas):
                 angle = 2 * math.pi * i / areas
@@ -166,7 +170,11 @@ class FleetScenario(Scenario):
                 rec.event(env.now, f"{vid} {text}", "SHOP", "bad" if "broke" in text else "info")
             with bays.request() as bay:
                 yield bay
+                if rec:
+                    rec.gauge("Bays in use", env.now, bays.count, p.maintenance_bays, "SHOP", high=None)
                 yield env.timeout(hours)
+            if rec:
+                rec.gauge("Bays in use", env.now, bays.count, p.maintenance_bays, "SHOP", high=None)
             if rec:
                 rec.move(vid, "vehicle", "SHOP", "DEPOT", env.now, env.now + 0.3)
             s["down"] += min(env.now, horizon) - min(began, horizon)

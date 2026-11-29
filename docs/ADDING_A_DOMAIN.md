@@ -32,7 +32,21 @@ visuals = {"scenery": "none",   # or "city" for geographic maps
 - `constraints` (limit settings), `order` (menu position), `example` (typed-command hint).
 - Calling no recorder methods is allowed: the chamber says so, and experiments and analysis still work.
 
-New shapes or effects are the one thing that needs viewer code.
+## 3D pieces for your topic's own layout
+Add `"props"` to `visuals`. Each piece shows values you record with `rec.gauge`, and states its scale on screen.
+
+```python
+{"type": "slots", "label": "Agents", "unit": "agent", "gauge": "Busy agents", "capacity": "agents",
+ "at": "DESK", "offset": [3, 7], "color": "#22c1b5"}
+```
+- `racks`: a stock level filling shelves. `line`: items or people waiting (`shape: "person"` for figures).
+- `slots`: stations that are free or busy; `capacity` names the parameter holding how many exist.
+- `crowd`: a population; `total` names its parameter, `groups` are non-overlapping gauges, `rest` is the remainder.
+- `at` places a piece relative to a node. The camera frames the topic automatically.
+- AI recipes use an optional `layout` list of the same pieces; unknown references are rejected.
+`tests/test_layouts.py` checks that every piece is bound to values the model really records.
+
+New shapes, pieces or effects are the one thing that needs viewer code.
 
 ## Rules
 Draw **all** randomness in `sample_environment`; a timed change must not affect anything before its time

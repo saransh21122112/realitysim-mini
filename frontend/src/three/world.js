@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { QUALITY } from "./chamber.js";
+import { PROPS, makeKit } from "./props.js";
 
 const HALF = 20;
 const FRAME = 0.1; // seconds between server frames; used only to smooth between two received positions
@@ -38,6 +39,7 @@ const NODES = {
   orb: () => merge(cyl(0.5, 0.65, 0.2, 18, 0, 0.1), new THREE.SphereGeometry(0.6, 18, 12).translate(0, 0.9, 0)),
 };
 const WALL = { left: -13, width: 29, height: 13, depth: -4 }; // history display for map-free simulations
+const WALL_BEHIND = { height: 8, depth: -10 }; // lower and further back when pieces stand in front
 const MANY = 30; // more nodes of one kind than this are drawn as one instanced mesh without labels
 const FALLBACK = { node: { shape: "block", color: "#22c1b5" }, mover: { shape: "orb", color: "#ffd60a" } };
 
@@ -115,6 +117,39 @@ export class World {
     return label;
   }
 
+  contentBox(city) {
+    if (city || !this.pieceSpots.length) return null;
+    const box = new THREE.Box3();
+    for (const n of this.nodes.values()) box.expandByPoint(this.at(n));
+    for (const s of this.pieceSpots) { // allow for a piece's own size around its centre
+      box.expandByPoint(new THREE.Vector3(s.x - 7, 0, s.z - 4));
+      box.expandByPoint(new THREE.Vector3(s.x + 7, 3, s.z + 3));
+    }
+    if (!this.nodes.size) { // room for the history display behind the pieces
+      box.expandByPoint(new THREE.Vector3(WALL.left - 5, WALL_BEHIND.height, WALL_BEHIND.depth));
+      box.expandByPoint(new THREE.Vector3(WALL.left + WALL.width, 0, 0));
+    }
+    return box;
+  }
+
+  /** The topic's own layout. Gauges shown by a piece are not also drawn as plain bars. */
+  buildProps(data) {
+    this.props = [];
+    this.pieceSpots = [];
+    this.shownByProps = new Set();
+    const pieces = this.visuals.props ?? [];
+    pieces.forEach((piece, i) => {
+      if (!PROPS[piece.type]) return;
+      const node = piece.at ? this.nodes.get(piece.at) : null;
+      const [dx, dz] = piece.offset ?? [node ? 0 : (i - (pieces.length - 1) / 2) * 11, node ? 6 : 5];
+      const base = node ? this.at(node) : new THREE.Vector3();
+      const origin = new THREE.Vector3(base.x + dx, 0, base.z + dz);
+      this.pieceSpots.push(origin);
+      this.props.push(PROPS[piece.type](makeKit({ piece, origin, sizes: data.sizes ?? {}, theme: this.chamber.theme, world: this })));
+      for (const label of piece.groups ? piece.groups.map((g) => g.gauge) : [piece.gauge]) this.shownByProps.add(label);
+    });
+  }
+
   pool(kind) {
     let pool = this.pools.get(kind);
     if (!pool) {
@@ -188,6 +223,7 @@ export class World {
       }
     }
 
+    this.buildProps(data);
     this.gaugeBars = new Map();
     this.pools = new Map(); // mover kind -> instanced mesh, created when first seen
     this.agentScale = city ? 1.45 : 1.9;
@@ -214,6 +250,11 @@ export class World {
     if (!data.nodes.length && !data.has_visuals) {
       const note = this.addLabel(this.root, "This simulation records no visual replay. Run experiments to see its results.", 4);
       note.element.classList.add("tip");
+    }
+    // frame each topic once, when it opens; later rebuilds (live changes, theme) keep the user's view
+    if (this.framed !== data.scenario_id) {
+      this.framed = data.scenario_id;
+      this.chamber.frameContent(this.contentBox(city));
     }
     this.reveal = animate ? 0 : 1;
     if (this.reveal === 0) {
@@ -321,10 +362,15 @@ export class World {
   /** Gauges tied to a node stand beside it. The rest form a holographic readout, which is the whole
       display for simulations that have no map: a column per measure plus its recent history. */
   drawGauges(gauges) {
+    const byLabel = new Map(gauges.map((g) => [g.label, g]));
+    for (const update of this.props) update(byLabel);
     const free = gauges.filter((g) => !this.nodes.has(g.node));
     const solo = this.nodes.size === 0;
     const palette = [0x59e0a8, 0x56d4f0, 0x8f8ff0, 0xe583b5, 0xe5ad4e, 0x4d87e0];
     for (const g of gauges) {
+      // map-free topics keep every history curve; the bar is skipped when a piece already shows the value
+      const covered = this.shownByProps.has(g.label);
+      if (covered && !(solo && !this.nodes.has(g.node))) continue;
       let item = this.gaugeBars.get(g.label);
       if (!item) {
         const bar = new THREE.Mesh(box(1, 1, 1, 0, 0.5), this.metal(0x59e0a8, 0.65, { transparent: true, opacity: 0.85 }));
@@ -355,19 +401,21 @@ export class World {
       const level = Math.max(0.01, Math.min(1, g.value / g.max));
       const height = level * (solo && !item.node ? 4.5 : 5);
       item.bar.scale.y = height;
+      item.bar.visible = !covered;
       const color = g.high !== null && level >= g.high ? 0xffb347 : g.low !== null && level <= g.low ? 0xff5d62 : item.base;
       item.bar.material.color.set(color);
       item.bar.material.emissive.set(color);
       if (!item.label) continue;
-      item.label.element.textContent = `${g.label}: ${Math.round(g.value).toLocaleString()}`;
+      item.label.element.textContent = covered ? "" : `${g.label}: ${Math.round(g.value).toLocaleString()}`;
       item.label.position.set(item.bar.position.x, height + 1, item.bar.position.z);
       if (solo) { // history as stacked lanes on one upright plane: each measure has its own band, so none can cross
-        const lane = WALL.height / free.length, base = 0.6 + (free.length - 1 - item.slot) * lane;
+        const wall = this.props.length ? WALL_BEHIND : WALL;
+        const lane = wall.height / free.length, base = 0.6 + (free.length - 1 - item.slot) * lane;
         item.trail.geometry.dispose();
         item.trail.geometry = new THREE.BufferGeometry().setFromPoints(g.trail.map(([t, v]) => new THREE.Vector3(
           WALL.left + WALL.width * (t / (this.state.duration || 1)),
-          base + lane * 0.8 * Math.max(0, Math.min(1, v / g.max)), WALL.depth)));
-        item.tag.position.set(WALL.left - 4.5, base + lane * 0.35, WALL.depth);
+          base + lane * 0.8 * Math.max(0, Math.min(1, v / g.max)), wall.depth)));
+        item.tag.position.set(WALL.left - 4.5, base + lane * 0.35, wall.depth);
       }
     }
   }

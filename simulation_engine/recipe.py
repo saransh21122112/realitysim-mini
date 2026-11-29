@@ -106,6 +106,17 @@ class Gauge(_Strict):
     low: float | None = None
 
 
+class Piece(_Strict):
+    """One 3D piece. Names must refer to this recipe's own gauges and parameters."""
+    type: Literal["racks", "line", "slots", "crowd"]
+    label: str = Field(min_length=1, max_length=40)
+    unit: str = Field("item", min_length=1, max_length=20)
+    gauge: str = ""                       # racks, line, slots
+    capacity: str = ""                    # slots: parameter or lever holding the number of stations
+    total: str = ""                       # crowd: parameter holding the population size
+    groups: list[str] = Field(default_factory=list, max_length=4)  # crowd: gauge labels, each a part of total
+
+
 class Change(_Strict):
     """A condition the user may alter mid-run: multiplies a random input, or a parameter that variables
     or stocks read each step, from that time on."""
@@ -133,6 +144,7 @@ class Recipe(_Strict):
     strategies: list[Strategy] = Field(min_length=3, max_length=6)
     changes: list[Change] = Field(default_factory=list, max_length=6)
     gauges: list[Gauge] = Field(min_length=1, max_length=6)
+    layout: list[Piece] = Field(default_factory=list, max_length=3)
     success: str  # formula over metric keys and parameters, true = run met the goals
     failure: str  # formula over metric keys and parameters, true = critical breach
     assumptions: list[str] = Field(min_length=1, max_length=15)
@@ -177,6 +189,7 @@ class RecipeScenario(Scenario):
             if item.of not in series:
                 raise ValueError(f"'{item.of}' is not a stock or variable")
         self._gauge_max = [Formula(g.maximum, params | levers) for g in r.gauges]
+        self.visuals = {"scenery": "none", "props": self._pieces(params, levers)} if r.layout else {}
         keys = [m.key for m in r.metrics]
         self._unique(keys, "metric key")
         if RESERVED & set(keys) or set(keys) & params:
@@ -236,8 +249,39 @@ class RecipeScenario(Scenario):
             "your own values. Citations were not checked against the page text, and the model structure has not "
             "been validated against real outcomes.", *r.assumptions, *[f"Limitation: {x}" for x in r.limitations]]
 
+    def _pieces(self, params: set, levers: set) -> list[dict]:
+        gauges = {g.label for g in self.recipe.gauges}
+        colors = ("#3d8bff", "#ff5fd2", "#ffd60a", "#22c1b5")
+        pieces, used = [], []
+        for i, piece in enumerate(self.recipe.layout):
+            wanted = piece.groups if piece.type == "crowd" else [piece.gauge]
+            if not wanted or any(g not in gauges for g in wanted):
+                raise ValueError(f"layout '{piece.label}' must refer to existing gauge labels")
+            if set(wanted) & set(used):
+                raise ValueError(f"layout '{piece.label}': a gauge can be shown by only one piece")
+            used += wanted
+            item = {"type": piece.type, "label": piece.label, "unit": piece.unit, "color": colors[i % 4]}
+            if piece.type == "crowd":
+                if piece.total not in params:
+                    raise ValueError(f"layout '{piece.label}': total must be a parameter")
+                item.update(total=piece.total, rest={"label": "Everyone else", "color": "#6b7688"}, groups=[
+                    {"gauge": g, "label": g, "color": ("#ff3b52", "#3d8bff", "#ffd60a", "#35e08a")[k]}
+                    for k, g in enumerate(piece.groups)])
+            else:
+                item["gauge"] = piece.gauge
+                if piece.type == "slots":
+                    if piece.capacity not in params | levers:
+                        raise ValueError(f"layout '{piece.label}': capacity must be a parameter or lever")
+                    item["capacity"] = piece.capacity
+            pieces.append(item)
+        return pieces
+
     def _lever_values(self, strategy) -> dict:
         return {**{x.key: x.default for x in self.recipe.levers}, **strategy.levers}
+
+    def lever_values(self, strategy_id: str, knobs: dict) -> dict:
+        strategy = next(s for s in self.recipe.strategies if s.id == strategy_id)
+        return {**self._lever_values(strategy), **knobs}
 
     def describe(self) -> dict:
         data = super().describe()

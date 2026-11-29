@@ -25,6 +25,15 @@ No indexing, no loops, no history. To model delay, chain several stocks.
 Random argument formulas may use parameters only. lognormal(median, sigma_of_log), triangular(low, mode, high).
 success and failure are formulas over METRIC keys and parameter keys.
 
+3D layout (optional "layout", up to 3 pieces, each bound to gauges you define; choose what matches the real system):
+- "racks": a stock level on shelves (goods, supplies, stored items);
+- "line": people or items waiting (queues, backlogs, patients waiting); unit names one of them;
+- "slots": service stations that are free or busy (desks, counters, beds, machines). gauge = number busy;
+  capacity = the parameter or lever holding how many stations exist;
+- "crowd": a population split into groups; total = population parameter; groups = gauge labels of parts that do not
+  overlap and never add up to more than the total.
+Leave layout empty when none of these honestly represents the system.
+
 Requirements:
 - exactly one metric has role "objective": a total cost to minimise that includes penalties, so a strategy cannot win by doing nothing;
 - at least three strategies that differ only in lever values; give sensible tuning ranges;

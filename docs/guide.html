@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RealitySim: how to use it</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body><main>
+<nav><a href="guide.html">How to use it</a><a href="architecture.html">How it is built</a></nav>
+
+<h1>How to use RealitySim, from start to finish</h1>
+<p>Think of it as a practice room for decisions. You describe a situation, watch it play out, then test
+different plans thousands of times to see which ones hold up.</p>
+<div class="note warn"><b>Read this first.</b> A result such as “90% success” means the plan succeeded in 90% of runs <b>inside the model</b>.
+It is not a proven real-world chance. Do not use it for medical, safety, legal or money decisions without expert review and real data.</div>
+<ul class="toc"><li><a href="#start">Start the app</a></li><li><a href="#screen">Know the screen</a></li><li><a href="#walk">A full example</a></li><li><a href="#results">Read the results</a></li><li><a href="#whatif">Try “what if”</a></li><li><a href="#talk">Talk or type</a></li><li><a href="#ai">Create a new topic</a></li><li><a href="#help">If something goes wrong</a></li></ul>
+
+<h2 id="start">1. Start the app</h2>
+<p>You need Python 3.12 or newer with <code>uv</code>, and Node 22 or newer. Open a terminal in the project folder.</p>
+<p><b>The first time only</b>, set it up:</p>
+<pre>uv venv --python 3.14 .venv &amp;&amp; uv pip install -r requirements.txt
+(cd frontend &amp;&amp; npm install &amp;&amp; npm run build)</pre>
+<p><b>Every time</b>, start it and keep the terminal open:</p>
+<pre>.venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 8000</pre>
+<p>Open <code>http://127.0.0.1:8000</code> in your browser, then choose <b>Create new simulation</b> (or <b>Skip intro</b>). Press <code>Ctrl+C</code> in the terminal to stop.</p>
+
+<h2 id="screen">2. Know the screen</h2>
+<figure><img src="images/world.jpg" alt="The chamber showing the fleet simulation, with live numbers on the left and the console at the bottom" loading="lazy"><figcaption>The fleet topic: a depot, vehicles on jobs, waiting jobs and workshop bays.</figcaption></figure>
+<div class="scroll"><table><thead><tr><th>Where</th><th>What it does</th></tr></thead><tbody><tr><td>Top middle</td><td>Pick what to simulate. “Watching” names the plan you see in 3D.</td></tr><tr><td>Top right</td><td>Sparkle: design a topic with AI. Square corners: reset the 3D view. Sun or moon: theme. “?”: commands.</td></tr><tr><td>Left</td><td>Live numbers and the most important alert.</td></tr><tr><td>Bottom console</td><td>Microphone and typing box, then play, timeline, step, reset, replay and speed.</td></tr><tr><td>Bottom buttons</td><td><b>Settings</b>, <b>Run experiments</b>, <b>Results</b>.</td></tr><tr><td>3D world</td><td>Drag to rotate, scroll to zoom, double-click to reset.</td></tr></tbody></table></div>
+<p>The 3D world shows <b>one</b> run. Experiments summarise many runs. Figures may stand for several items; the label gives the scale and the exact number. Positions in the schematic views, including the crowd, are not real locations.</p>
+
+<h2 id="walk">3. A full example: how many delivery vans?</h2>
+<ol class="flow"><li><b>Choose</b> “Delivery Route Optimization” at the top.</li><li><b>Press play.</b> Watch vans leave the warehouses. Red roads are slow. Hover a van to see its status and speed.</li><li><b>Open Settings → Setup.</b> Set the number of vans, warehouses and orders. Press <b>Update 3D world</b>.</li><li>Under <b>To win, a strategy needs</b>, keep or change the limits. The starting values are success at least 80% and serious failures at most 5%.</li><li><b>Press Run experiments.</b> The Results panel shows progress and why more runs are added. You can cancel.</li><li><b>Read the result.</b> You get a winner, or “No acceptable strategy”. Open the full analysis to see why.</li><li><b>Change one thing</b>, such as adding two vans, and run again. Compare the two results.</li><li><b>Find it later</b> under Results → Saved experiments. Open it in the chamber or download it as a file.</li></ol>
+<div class="note">Runs are repeatable: the same settings and the same random seed give the same results.</div>
+
+<h2 id="results">4. Read the results</h2>
+<figure><img src="images/results.jpg" alt="Results panel reporting that no strategy is acceptable" loading="lazy"><figcaption>“No acceptable strategy” is a real answer: no tested plan met both limits.</figcaption></figure>
+<div class="scroll"><table><thead><tr><th>Word</th><th>Plain meaning</th></tr></thead><tbody><tr><td>Winner</td><td>The <b>cheapest</b> plan, counting penalties, that meets both of your limits.</td></tr><tr><td>No acceptable strategy</td><td>Every plan missed a limit. Check the reasons, then change the plan, the conditions or, only if justified, the limits.</td></tr><tr><td>Success probability</td><td>Share of runs that met all the topic's goals.</td></tr><tr><td>Failure probability</td><td>Share of runs with a serious failure, as that topic defines it. Check the definition: in some AI topics it only means “not successful”.</td></tr><tr><td>95% interval (CI)</td><td>The statistical uncertainty from running a limited number of times. It does not cover mistakes in the model.</td></tr><tr><td>Borderline</td><td>So close to a limit that more runs could change pass or fail.</td></tr><tr><td>Converged</td><td>The numbers stopped moving much. It does <b>not</b> mean the model is right.</td></tr><tr><td>Not converged</td><td>The run limit was reached first. Treat close differences with care.</td></tr><tr><td>Worst case</td><td>The worst run seen. It can get worse with more runs.</td></tr></tbody></table></div>
+
+<h2 id="whatif">5. Try “what if”</h2>
+<div class="grid">
+<div class="box"><h3>Change it live</h3><p>Settings → Live changes. For example, bad weather or a broken van. It applies from the current moment onward.</p></div>
+<div class="box"><h3>Make branches</h3><p>Settings → What-if. Create versions such as “heavy traffic” and “more orders”, then press Compare outcomes.</p></div>
+<div class="box"><h3>Stress and tuning</h3><p>Settings → Setup → Experiments. Choose a stress preset, or let the app tune the plans first. Tuning lowers average cost; it does not aim at your limits.</p></div>
+</div>
+<h3 style="margin-top:18px">Each topic has its own view</h3>
+<figure><img src="images/layouts.jpg" alt="Outbreak view with a coloured crowd and hospital beds over capacity" loading="lazy"><figcaption>The toy outbreak topic: people grouped by health status, and beds beyond capacity. It is not medical guidance.</figcaption></figure>
+<div class="scroll"><table><thead><tr><th>Topic</th><th>Question it helps explore</th></tr></thead><tbody><tr><td>Delivery routing</td><td>Which way of planning routes is cheaper and on time?</td></tr><tr><td>Warehouse</td><td>When and how much should stock be reordered?</td></tr><tr><td>Supply chain</td><td>Which sourcing plan copes best with disruption?</td></tr><tr><td>Fleet</td><td>When should vehicles be serviced?</td></tr><tr><td>Demand forecasting</td><td>Which forecast leads to better stock decisions? You can upload daily history as a CSV file.</td></tr><tr><td>Support desk (sample)</td><td>How should tickets be queued and staffed?</td></tr><tr><td>Outbreak (toy sample)</td><td>How do simple responses affect bed demand in an imaginary population?</td></tr></tbody></table></div>
+
+<h2 id="talk">6. Talk or type</h2>
+<p>Use the box at the bottom, or tap the microphone. Voice works in Chrome, Edge and Safari, not Firefox. Some browsers, including Chrome, send your audio to their maker's servers. Voice was tested with a stand-in speech engine, not a real microphone.</p>
+<h3>Instant commands (handled by the app)</h3>
+<div class="scroll"><table><thead><tr><th>Say or type</th><th>What happens</th></tr></thead><tbody><tr><td>play, pause, step, reset, replay, speed 4</td><td>Control time</td></tr><tr><td>run experiments, cancel run, show results</td><td>Experiments</td></tr><tr><td>add rush orders 20 (routing)</td><td>Apply a live change</td></tr><tr><td>switch to fleet management</td><td>Open another topic</td></tr><tr><td>light mode, dark mode, reset view, help</td><td>Screen</td></tr><tr><td>design a simulation for …</td><td>Open the AI design screen</td></tr></tbody></table></div>
+<p>These are your own direct commands, so they run without a second question.</p>
+<h3>Ask the Computer (uses AI)</h3>
+<p>Anything else becomes a conversation, for example <i>“Why did that plan lose?”</i> or <i>“What happens in a storm with two more vans?”</i>. It can answer, ask you a question, or propose changes. Its explanations can be wrong, so check important numbers in the full analysis.</p>
+<figure><img src="images/computer.jpg" alt="The Computer proposing two changes with Confirm and Discard buttons" loading="lazy"><figcaption>The Computer proposes. Nothing changes until you press Confirm or say “confirm”.</figcaption></figure>
+
+<h2 id="ai">7. Create a new topic with AI</h2>
+<ol class="flow"><li>Press the sparkle button, or say “design a simulation for …”.</li><li>Describe the system and the decision, for example: <i>“How many checkout counters should a busy shop open on Saturday?”</i> Do not include private data.</li><li>Press <b>Research and design</b>. In testing this took about one to two minutes.</li><li class="you"><b>Check every input.</b> “Cited, not verified” has a link you should open. “AI estimate” is a guess, and there can be many. Replace guesses with your own real figures.</li><li class="you"><b>Approve</b> or discard. After approval it works like other topics.</li></ol>
+<figure><img src="images/ai-review.jpg" alt="Review screen listing inputs and where each came from" loading="lazy"><figcaption>The review screen shows where each input came from before anything can run.</figcaption></figure>
+<p>By default this uses your signed-in <code>claude</code> command and your plan's allowance. Other providers are set in <code>config/llm.json</code>; see <a href="AI.md">AI.md</a>. Only the Claude Code connection has been tested live.</p>
+<div class="note warn"><b>Medicine and biology:</b> the app <b>cannot</b> tell whether a vaccine, drug or treatment works in any species, from genetics or otherwise, or how to change it. It can help plan things around that question, such as how big a trial would need to be <i>if</i> an effect of a size you assume existed.</div>
+
+<h2 id="help">8. If something goes wrong</h2>
+<div class="scroll"><table><thead><tr><th>Problem</th><th>What to try</th></tr></thead><tbody><tr><td>Page says to build the interface</td><td>Run <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code>, then restart.</td></tr><tr><td>“Reconnecting” at the top</td><td>Check that the terminal running the server is still open.</td></tr><tr><td>The 3D view looks lost or odd</td><td>Press the reset-view button or double-click the world. Reload the page after updating the app.</td></tr><tr><td>Everything seems slow or stuck</td><td>Check the computer is awake. Try “low” 3D quality in Settings. Large experiments take longer.</td></tr><tr><td>Microphone does nothing</td><td>Allow microphone access, use Chrome, Edge or Safari, or type instead.</td></tr><tr><td>AI is not available</td><td>Check that <code>claude</code> is installed and signed in, or your provider settings and key.</td></tr><tr><td>A setting is rejected</td><td>The message names the field. Choose a value inside its limits.</td></tr></tbody></table></div>
+<h3 style="margin-top:18px">Check that your copy works</h3>
+<pre>.venv/bin/python -m pytest -q          # automated engine and server tests
+(cd frontend &amp;&amp; npm test)              # command, approval and 3D maths tests
+.venv/bin/python scripts/e2e.py        # every topic through the running server (adds saved experiments)</pre>
+
+</main></body>
+</html>

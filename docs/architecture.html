@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RealitySim: how it is built</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body><main>
+<nav><a href="guide.html">How to use it</a><a href="architecture.html">How it is built</a></nav>
+
+<h1>How RealitySim is built</h1>
+<p>RealitySim runs a model of a real system thousands of times with random variation, compares different plans,
+and shows one run in 3D. Everything in the solid boxes runs on your computer.</p>
+
+<h2>The big picture</h2>
+<div class="layer"><h3>1. Your screen (browser) <span>React + Three.js. It shows things and sends your commands. It never calculates results.</span></h3>
+<div class="grid">
+<div class="box"><h3>Command console</h3><p>Type or speak. Short commands are understood here, instantly.</p><small><code>frontend/src/lib/voice.js</code></small></div>
+<div class="box"><h3>3D chamber</h3><p>Draws what the server sends: map, vehicles, shelves, queues, beds, crowds.</p><small><code>frontend/src/three/</code></small></div>
+<div class="box"><h3>Panels and analysis</h3><p>Settings, live changes, what-if branches, results and charts.</p><small><code>frontend/src/components/</code></small></div>
+<div class="box"><h3>Approval rules</h3><p>Decides which AI-proposed actions must wait for you.</p><small><code>frontend/src/lib/actions.js</code></small></div>
+</div></div>
+<div class="link">Web requests for actions &nbsp;·&nbsp; WebSockets for live updates (local connection)</div>
+<div class="layer"><h3>2. Local server <span>FastAPI. Checks every request and keeps the clock.</span></h3>
+<div class="grid">
+<div class="box"><h3>Live session</h3><p>Owns simulated time and every position. Play, pause, rewind, change conditions.</p><small><code>backend/services/live.py</code></small></div>
+<div class="box"><h3>Experiment runner</h3><p>Queues experiments and runs them on several processor cores in the background.</p><small><code>backend/services/runner.py</code></small></div>
+<div class="box"><h3>Command reader</h3><p>Fixed rules that turn a typed request into settings when AI is not used.</p><small><code>backend/services/command.py</code></small></div>
+<div class="box"><h3>AI helpers</h3><p>The Computer (chat) and the model designer. They only return words, proposals and drafts.</p><small><code>backend/services/computer.py, designer.py</code></small></div>
+</div></div>
+<div class="link">function calls</div>
+<div class="layer"><h3>3. Simulation engine <span>Knows nothing about any particular topic.</span></h3>
+<div class="grid">
+<div class="box"><h3>Monte Carlo</h3><p>Repeats the model with seeded randomness. Every plan faces the same random conditions.</p><small><code>monte_carlo.py, scenario_generator.py</code></small></div>
+<div class="box"><h3>Adaptive controller</h3><p>Starts at 1,000 runs and adds more until results are stable or the limit is reached.</p><small><code>adaptive_controller.py</code></small></div>
+<div class="box"><h3>Optimizer</h3><p>Optionally tunes each plan on separate random cases (Optuna).</p><small><code>optimizer.py</code></small></div>
+<div class="box"><h3>Statistics and winner</h3><p>Averages, ranges, 95% intervals, and the winner rule.</p><small><code>evaluators.py</code></small></div>
+<div class="box"><h3>Topic contract</h3><p>What every topic must provide, and how topics are found.</p><small><code>base.py, registry.py</code></small></div>
+<div class="box"><h3>Safe recipes</h3><p>Runs AI-designed models as data. Formulas are limited to checked arithmetic.</p><small><code>recipe.py, expressions.py</code></small></div>
+</div></div>
+<div class="link">the same contract for every topic</div>
+<div class="layer"><h3>4. Topics <span>One folder or file each. Adding one does not change layers 1 to 3.</span></h3>
+<div class="grid">
+<div class="box"><h3>Logistics</h3><p>Routing, warehouse, supply chain, fleet, demand forecasting.</p><small><code>domains/logistics/</code></small></div>
+<div class="box"><h3>Samples</h3><p>Support desk queue and a toy outbreak model.</p><small><code>domains/service_desk/, public_health/</code></small></div>
+<div class="box"><h3>Your AI-designed topics</h3><p>Saved only after you approve them.</p><small><code>data/recipes/</code></small></div>
+<div class="box"><h3>Saved experiments</h3><p>Settings, seed, decisions and results, in SQLite.</p><small><code>data/realitysim.db</code></small></div>
+</div></div>
+<div class="link">only when you use AI features</div>
+<div class="layer outside"><h3>Outside your computer (optional)</h3>
+<div class="grid">
+<div class="box"><h3>AI service</h3><p>Your Claude Code sign-in by default. Chat sends your message, recent chat, current settings, live status and the latest results. Design sends your description. Design can search the web.</p><small><code>backend/llm/providers.py, config/llm.example.json</code></small></div>
+<div class="box"><h3>Voice transcription</h3><p>The browser's own speech feature. Some browsers, including Chrome, send your audio to their maker's servers.</p></div>
+</div></div>
+<div class="note">Charts, 3D libraries and fonts are bundled when you build the interface, so the screen does not download them while running.</div>
+
+<h2>How a topic plugs in</h2>
+<p>Each topic provides the same pieces. The platform builds the rest from them.</p>
+<div class="scroll"><table><thead><tr><th>The topic provides</th><th>You get</th></tr></thead><tbody><tr><td>Settings with allowed limits</td><td>The settings form and input checking</td></tr><tr><td>A function that draws all randomness for one run</td><td>Repeatable runs and fair comparisons</td></tr><tr><td>A function that simulates one plan</td><td>Thousands of runs, tuning and branches</td></tr><tr><td>Measures and at least three plans</td><td>Comparison tables, charts and the winner rule</td></tr><tr><td>Recorded events and values</td><td>The 3D view, replay and alerts</td></tr><tr><td>Allowed live changes</td><td>What-if controls, voice control of those changes</td></tr><tr><td>A 3D description</td><td>City map, or pieces: racks, queues, slots, crowds</td></tr></tbody></table></div>
+
+<h2>What happens when…</h2>
+<h3>…you watch a run</h3>
+<ol class="flow"><li>The browser asks the server to open a topic.</li><li>The server draws one random world from the seed and simulates it.</li><li>The server plays that run on its own clock and sends positions and values about 10 times a second.</li><li>The browser draws them. If you change a condition, the server recalculates from that moment. Earlier history stays the same.</li></ol>
+<h3>…you run experiments</h3>
+<ol class="flow"><li>The server checks your settings and saves the experiment.</li><li>Background processes simulate every plan on the same random worlds.</li><li>At each checkpoint the controller either stops or adds runs, and records why. It ends as converged, not converged or cancelled.</li><li>The winner is the <b>cheapest</b> plan that meets your minimum success rate and failure limit. If none does, there is no winner.</li></ol>
+<h3>…you talk to the Computer</h3>
+<ol class="flow"><li>Short commands such as “pause” are handled locally.</li><li>Other messages go to the AI service. It gets no web or computer tools during chat.</li><li>The server removes proposed values that are outside the topic's limits.</li><li>Viewing and playback actions run straight away.</li><li class="you"><b>Confirm</b> anything that changes settings, switches topic or runs experiments. Anything not on the immediate list waits.</li></ol>
+<h3>…AI designs a new topic</h3>
+<ol class="flow"><li>You describe the system and the decision you want to make.</li><li>The AI researches with web search and fills in a recipe. It does not write program code.</li><li>The app checks every field and formula, test-runs the recipe, and marks citations to pages that were never retrieved as estimates.</li><li class="you"><b>Review</b> the inputs and sources, edit values, then approve or discard.</li><li>Only an approved recipe is saved and can be run.</li></ol>
+
+<h2>Safety boundaries</h2>
+<div class="scroll"><table><thead><tr><th>Risk</th><th>Protection</th><th>Still your job</th></tr></thead><tbody><tr><td>Another website controls your local app</td><td>Requests that change things, and live connections, are rejected if they come from another site. Only local host names are accepted.</td><td>The app has no sign-in. Keep it on your own computer.</td></tr><tr><td>Web pages try to make the AI run something</td><td>Design allows web search only by default (page reading is off). Recipes are data, never code.</td><td>Pages can still mislead the AI. Check the inputs.</td></tr><tr><td>AI changes things on its own</td><td>The browser's short immediate list. Everything else waits for you.</td><td>Read the confirmation card before approving.</td></tr><tr><td>Invented sources</td><td>Citations must match a page that was really retrieved.</td><td>Open the link. The app does not check what the page says.</td></tr><tr><td>Trusting the numbers too much</td><td>Assumptions, intervals, “not converged” and “borderline” are shown.</td><td>Compare with real data before relying on a result.</td></tr></tbody></table></div>
+
+<h2>Folder map</h2>
+<pre>simulation_engine/   topic-neutral engine
+domains/             built-in topics
+backend/             server: api/ services/ llm/ models/ schemas/
+frontend/src/        interface: components/ lib/ three/
+config/              AI connection settings (keys come from environment variables)
+data/                saved experiments and approved AI topics (not uploaded to GitHub)
+tests/  scripts/     automated tests and end-to-end checks
+docs/                these pages, model notes, AI notes, how to add a topic</pre>
+<p class="muted">Not built: sign-in or multiple users, AI-written Python models, cloud hosting. Docker and PostgreSQL have not been tested. Only the Claude Code AI connection has been tested live.</p>
+
+</main></body>
+</html>

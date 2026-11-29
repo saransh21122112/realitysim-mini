@@ -66,6 +66,7 @@ within statistical uncertainty of a limit. The rule is in `rank_strategies()` in
 Authentication, multiple users, real maps or traffic data, a distributed job queue, WebGPU (WebGL only),
 AI-written Python models, topic-specific 3D layouts, cloud hosting.
 
+Start here (open in a browser): [how to use it](docs/guide.html) and [how it is built](docs/architecture.html).
 More: [model assumptions](docs/MODELS.md), [adding a topic](docs/ADDING_A_DOMAIN.md).
 
 ## Test
