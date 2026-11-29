@@ -35,6 +35,13 @@ def test_commands_reach_each_scenario(text, scenario):
     assert say(text)["scenario_id"] == scenario
 
 
+@pytest.mark.parametrize("scenario", [s for s in all_scenarios().values() if s.example], ids=lambda s: s.id)
+def test_every_suggested_example_is_understood(scenario):
+    for text in (scenario.example, f"simulate a {scenario.example}"):
+        out = say(text)
+        assert (out["understood"], out["scenario_id"]) == (True, scenario.id), (text, out)
+
+
 def test_negation_unknown_and_out_of_range_are_reported_not_guessed():
     out = say("delivery with 10 vehicles and no traffic")
     assert "peak_congestion" not in out["params"] and any("negated" in n for n in out["notes"])
@@ -84,6 +91,15 @@ def test_live_socket_and_branch_experiment(tmp_path):
             ws.send_json({"cmd": "load", "scenario_id": "logistics.fleet"})
             assert ws.receive_json()["type"] == "world"
             assert ws.receive_json()["t"] == 0
+            ws.send_json({"cmd": "play"})
+            assert ws.receive_json()["playing"]
+            ws.send_json({"cmd": "refresh"})
+            while not (frame := ws.receive_json())["playing"]:
+                pass
+            assert frame["playing"]  # redrawing the scene must not pause playback
+            ws.send_json({"cmd": "pause"})
+            while ws.receive_json()["playing"]:
+                pass
             ws.send_json({"cmd": "step"})
             assert ws.receive_json()["t"] > 0
             ws.send_json({"cmd": "intervene", "type": "demand", "value": 2})

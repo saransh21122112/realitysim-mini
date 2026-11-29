@@ -41,7 +41,7 @@ def interpret(text: str, scenarios: dict) -> dict:
         if key in params:
             continue
         word = re.escape(alias)
-        for pattern in (rf"{NUMBER}[\s-]+(?:delivery |new |customer )?{word}\b",
+        for pattern in (rf"{NUMBER}[\s-]+{word}\b",
                         rf"\b{word}\s*(?:of|is|to|at|=|:)?\s*{NUMBER}"):
             match = next((m for m in re.finditer(pattern, lowered)
                           if not any(m.start(1) < e and s < m.end(1) for s, e in used)), None)

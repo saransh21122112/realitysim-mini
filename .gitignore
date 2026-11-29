@@ -4,3 +4,7 @@ __pycache__/
 data/*.db
 .playwright-mcp/
 .env
+frontend/node_modules/
+frontend/dist/
+config/llm.json
+data/recipes/

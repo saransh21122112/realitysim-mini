@@ -93,7 +93,11 @@ class WarehouseScenario(Scenario):
         Intervention("supplier_delay", "Replenishment lead time (x normal)", 0.5, 5, 2),
         Intervention("picker_shortage", "Share of pickers absent", 0, 0.9, 0.4),
     )
-    keywords = ("warehouse management", "inventory", "stockout", "replenishment", "storage", "picking")
+    order = 2
+    visuals = {'scenery': 'none', 'nodes': {'warehouse': {'shape': 'hall', 'color': '#3d8bff'}, 'supplier': {'shape': 'towers', 'color': '#a67cff'}, 'facility': {'shape': 'block', 'color': '#22c1b5'}, 'customer': {'shape': 'block', 'color': '#22c1b5'}}, 'movers': {'flow': {'shape': 'truck', 'color': '#ffd60a', 'idle': 'hide'}, 'shipment': {'shape': 'packet', 'color': '#ff5fd2', 'idle': 'hide'}}}
+    constraints = ('budget', 'target_fill_rate', 'storage_capacity')
+    example = 'warehouse with 100 orders per day and 6 pickers'
+    keywords = ("warehouse management", "warehouse with", "warehouse simulation", "inventory", "stockout", "replenishment", "storage", "picking")
     aliases = {"orders_per_day": ("orders per day", "orders a day", "daily orders"), "pickers": ("pickers",),
                "storage_capacity": ("storage capacity", "units of storage"), "budget": ("budget",),
                "initial_inventory": ("units in stock", "initial inventory"),
@@ -172,7 +176,7 @@ class WarehouseScenario(Scenario):
                 s["same_day"] += today
                 s["backlog"] += orders - carried - today
                 if rec and orders:
-                    rec.move(f"OUT{day % 6}", "vehicle", "PICK", "CUST", env.now + 0.2, env.now + 0.9,
+                    rec.move(f"OUT{day % 6}", "flow", "PICK", "CUST", env.now + 0.2, env.now + 0.9,
                              1 + min(1.0, s["backlog"] / capacity))
 
                 position = s["stock"] + s["on_order"]
@@ -193,7 +197,7 @@ class WarehouseScenario(Scenario):
                 s["holding"] += s["stock"] * p.holding_cost
                 s["stock_sum"] += s["stock"]
                 if rec:
-                    rec.gauge("Inventory", env.now, s["stock"], p.storage_capacity, "WH")
+                    rec.gauge("Inventory", env.now, s["stock"], p.storage_capacity, "WH", low=0.05)
                     rec.gauge("Picking backlog", env.now, s["backlog"], max(capacity * 3, 1), "PICK")
                 yield env.timeout(1)
 

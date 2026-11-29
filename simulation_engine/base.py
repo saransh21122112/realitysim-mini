@@ -1,4 +1,5 @@
 """The domain-neutral contract every scenario implements. Nothing here knows about any topic."""
+import math
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass, field
 from typing import Any, ClassVar
@@ -52,6 +53,13 @@ class Intervention:
     default: float
     hint: str = ""
     integer: bool = False
+    effect: str | None = None  # optional chamber effect while active: one of EFFECTS (intensity = value, 0..1)
+
+
+# The neutral visual vocabulary the viewer implements. Topics pick from it; they never add viewer code.
+NODE_SHAPES = ("block", "hall", "towers", "stack", "beacon", "orb")
+MOVER_SHAPES = ("truck", "packet", "orb", "person", "dart")
+EFFECTS = ("rain",)
 
 
 class Conditions:
@@ -92,8 +100,10 @@ class Recorder:
         self.statuses: list[dict] = []
         self._max_events = max_events
 
-    def node(self, id: str, x: float, y: float, kind: str, label: str = ""):
-        self.nodes.append({"id": id, "x": float(x), "y": float(y), "kind": kind, "label": label or id})
+    def node(self, id: str, x: float | None, y: float | None, kind: str, label: str = ""):
+        """x, y in 0..40. Pass None for things without a location: they are arranged on a circle."""
+        place = {"x": None, "y": None} if x is None or y is None else {"x": float(x), "y": float(y)}
+        self.nodes.append({"id": id, **place, "kind": kind, "label": label or id})
 
     def edge(self, a: str, b: str, congestion: float = 1.0):
         self.edges.append({"from": a, "to": b, "congestion": float(congestion)})
@@ -110,12 +120,19 @@ class Recorder:
         if len(self.events) < self._max_events:
             self.events.append({"t": float(t), "text": text, "node": node, "level": level})
 
-    def gauge(self, label: str, t: float, value: float, maximum: float, node: str | None = None):
-        g = self.gauges.setdefault(label, {"label": label, "node": node, "max": float(maximum), "points": []})
+    def gauge(self, label: str, t: float, value: float, maximum: float, node: str | None = None,
+              high: float | None = 0.9, low: float | None = None):
+        """high / low are alert thresholds as a fraction of maximum; None disables that alert."""
+        g = self.gauges.setdefault(label, {"label": label, "node": node, "max": float(maximum), "high": high,
+                                           "low": low, "points": []})
         g["points"].append([float(t), float(value)])
 
     def export(self, duration: float, time_unit: str) -> dict:
         ends = [s["t1"] for m in self.movers.values() for s in m["segments"]]
+        loose = [n for n in self.nodes if n["x"] is None]
+        for i, n in enumerate(loose):
+            angle = 2 * math.pi * i / len(loose)
+            n["x"], n["y"] = 20 + 14 * math.cos(angle), 20 + 14 * math.sin(angle)
         return {"nodes": self.nodes, "edges": self.edges, "movers": list(self.movers.values()),
                 "events": sorted(self.events, key=lambda e: e["t"]), "statuses": self.statuses, "gauges": list(self.gauges.values()),
                 # end the replay shortly after the last movement instead of playing idle time
@@ -134,7 +151,14 @@ class Scenario(ABC):
     presets: ClassVar[dict[str, dict]] = {}  # name -> {param: multiplier}
     time_unit: ClassVar[str] = "hours"
     km_per_unit: ClassVar[float | None] = None  # set only if map coordinates are real distances
-    world_style: ClassVar[str] = "network"      # hint for the viewer: "city" (geographic) or "network" (flows)
+    # How the chamber draws this topic. Anything not declared gets a neutral default.
+    #   {"scenery": "city" | "none",
+    #    "nodes":  {kind: {"shape": NODE_SHAPES, "color": "#rrggbb"}},
+    #    "movers": {kind: {"shape": MOVER_SHAPES, "color": "#rrggbb", "idle": "stay" | "hide"}}}
+    visuals: ClassVar[dict] = {}
+    constraints: ClassVar[tuple[str, ...]] = ()  # settings that are limits or targets
+    order: ClassVar[int] = 100                   # position in menus within its domain
+    example: ClassVar[str] = ""                  # example typed command
     interventions: ClassVar[tuple[Intervention, ...]] = ()
     # Vocabulary for typed commands: scenario keywords, setting aliases, and phrases that imply a change.
     keywords: ClassVar[tuple[str, ...]] = ()
@@ -201,4 +225,5 @@ class Scenario(ABC):
             "strategies": [asdict(s) for s in self.strategies],
             "presets": self.presets, "aliases": list(self.aliases),
             "interventions": [asdict(i) for i in self.interventions], "time_unit": self.time_unit,
+            "constraints": list(self.constraints), "order": self.order, "example": self.example,
         }

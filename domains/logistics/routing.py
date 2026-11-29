@@ -177,15 +177,18 @@ class RoutingScenario(Scenario):
 
     interventions = (
         Intervention("traffic", "Traffic level (x normal)", 0.5, 4, 2),
-        Intervention("weather", "Bad weather severity", 0, 1, 0.6, "0 clear, 1 storm"),
+        Intervention("weather", "Bad weather severity", 0, 1, 0.6, "0 clear, 1 storm", effect="rain"),
         Intervention("vehicle_breakdown", "Disable vehicle number", 1, 30, 1, integer=True),
         Intervention("demand_surge", "Add rush orders", 1, MAX_SURGE_ORDERS // 2, 10, integer=True),
     )
     km_per_unit = network.ROAD_FACTOR
-    world_style = "city"
+    order = 1
+    visuals = {'scenery': 'city', 'nodes': {'warehouse': {'shape': 'hall', 'color': '#3d8bff'}, 'customer': {'shape': 'beacon', 'color': '#e6eefc'}}, 'movers': {'vehicle': {'shape': 'truck', 'color': '#ffd60a', 'idle': 'stay'}}}
+    constraints = ('budget', 'target_ontime', 'deadline_hours', 'max_shift_hours')
+    example = 'delivery network with 20 vehicles, 5 warehouses and 500 orders with traffic congestion'
     keywords = ("deliver", "delivery", "route", "routing", "logistics network", "last mile")
-    aliases = {"vehicles": ("vehicles", "trucks", "vans"), "warehouses": ("warehouses", "depots"),
-               "orders": ("orders", "deliveries", "customers", "stops", "destinations"),
+    aliases = {"vehicles": ("delivery vehicles", "vehicles", "trucks", "vans"), "warehouses": ("warehouses", "depots"),
+               "orders": ("customer orders", "new orders", "orders", "deliveries", "customers", "stops", "destinations"),
                "fuel_price": ("fuel price",), "budget": ("budget",),
                "vehicle_capacity": ("vehicle capacity", "capacity"), "deadline_hours": ("hour deadline", "deadline")}
     phrases = (
@@ -230,6 +233,11 @@ class RoutingScenario(Scenario):
             index = int(e["value"]) - 1
             disabled_at[index] = min(e["t"], disabled_at.get(index, np.inf))
         wake = [env.event()]
+        on_trip = [0]  # vehicles out with a load; any of them could still hand stops back
+
+        def wake_idle():
+            wake[0].succeed()
+            wake[0] = env.event()
         tally = {"delivered": 0, "ontime": 0, "fuel": 0.0, "km": 0.0, "wage_h": 0.0, "busy": 0.0, "used": 0,
                  "finish": 0.0}
 
@@ -275,20 +283,20 @@ class RoutingScenario(Scenario):
             waiting_for_surge[0] -= 1
             if rec:
                 rec.event(env.now, f"{len(new)} rush orders received", None, "warn")
-            wake[0].succeed()
-            wake[0] = env.event()
+            wake_idle()
 
         def vehicle(index):
             vid, here, used, worked_until = f"V{index + 1}", index % nd, False, 0.0
             while env.now < p.max_shift_hours and env.now < fail_time(index):
                 if not pending:
-                    if not waiting_for_surge[0]:
+                    if not waiting_for_surge[0] and not on_trip[0]:
                         break
                     yield wake[0] | env.timeout(p.max_shift_hours - env.now)
                     continue
                 # next most urgent trip, preferring one at the current warehouse if equally urgent
                 trip = next((t for t in pending[:nd] if t[0] == here), pending[0])
                 pending.remove(trip)
+                on_trip[0] += 1
                 depot, stops = trip
                 used = True
                 load = sum(demand[c] for c in stops)
@@ -301,6 +309,7 @@ class RoutingScenario(Scenario):
                 for position, c in enumerate(stops):
                     if env.now >= fail_time(index):
                         pending.insert(0, (depot, stops[position:]))  # another vehicle must reload these
+                        wake_idle()
                         break
                     yield env.process(drive(vid, here, c, load))
                     here = c
@@ -315,11 +324,13 @@ class RoutingScenario(Scenario):
                     yield env.timeout(traffic["service"][c] * (1 + 0.3 * cond.value("weather", env.now, 0.0)))
                     load -= demand[c]
                 worked_until = env.now
-                if env.now >= fail_time(index):
-                    break
-                yield env.process(drive(vid, here, depot, load))
-                here = depot
-                worked_until = env.now
+                if env.now < fail_time(index):
+                    yield env.process(drive(vid, here, depot, load))
+                    here = depot
+                    worked_until = env.now
+                on_trip[0] -= 1
+                if not on_trip[0] and not pending:
+                    wake_idle()  # nothing can come back now, so waiting vehicles may finish
             if env.now >= fail_time(index) and rec:
                 rec.event(env.now, f"{vid} broke down and is out of service", name(here), "bad")
                 rec.status(vid, env.now, "Broken down")

@@ -45,6 +45,10 @@ class SupportQueueScenario(Scenario):
         "Success: target share met within budget. Critical failure: under 50% answered within target.",
     ]
 
+    order = 1
+    visuals = {'scenery': 'none', 'nodes': {'customer': {'shape': 'orb', 'color': '#e6eefc'}, 'facility': {'shape': 'block', 'color': '#22c1b5'}}, 'movers': {'ticket': {'shape': 'dart', 'color': '#ff5fd2', 'idle': 'hide'}}}
+    constraints = ('budget', 'target_within', 'wait_target_minutes')
+    example = 'support desk with 5 agents and 30 tickets per hour'
     keywords = ("support desk", "help desk", "tickets", "service desk", "queue")
     aliases = {"agents": ("agents",), "arrivals_per_hour": ("tickets per hour", "tickets an hour"), "budget": ("budget",)}
 
@@ -73,7 +77,7 @@ class SupportQueueScenario(Scenario):
                 rank = w["handle"][i] if strategy_id == "shortest" else at
                 queue.put((rank, i))
                 if rec:
-                    rec.move(f"T{i % 12}", "shipment", "IN", "DESK", env.now, env.now + 0.1)
+                    rec.move(f"T{i % 12}", "ticket", "IN", "DESK", env.now, env.now + 0.1)
                     rec.gauge("Waiting tickets", env.now, len(queue.items), 20, "DESK")
 
         def agent(until):

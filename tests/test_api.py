@@ -70,3 +70,19 @@ def test_invalid_requests_give_field_errors(client, payload, field):
 def test_unknown_experiment_and_foreign_host(client):
     assert client.get("/api/experiments/missing").status_code == 404
     assert client.get("/api/dashboard", headers={"host": "evil.example"}).status_code == 400
+
+
+@pytest.mark.parametrize("origin", ["https://evil.example", "null", "http://testserver:9999"])
+def test_other_websites_cannot_start_or_cancel_work(client, origin):
+    before = len(client.get("/api/experiments").json())
+    body = '{"scenario_id": "logistics.warehouse", "max_runs": 100}'
+    for headers in ({"origin": origin}, {"origin": origin, "content-type": "text/plain"}):
+        assert client.post("/api/experiments", content=body, headers=headers).status_code == 403
+    assert client.post("/api/experiments/any/cancel", headers={"origin": origin}).status_code == 403
+    assert client.post("/api/interpret", json={"text": "delivery routes"}, headers={"origin": origin}).status_code == 403
+    assert len(client.get("/api/experiments").json()) == before
+
+
+def test_same_origin_writes_still_work(client):
+    r = client.post("/api/interpret", json={"text": "delivery routes"}, headers={"origin": "http://testserver"})
+    assert r.status_code == 200

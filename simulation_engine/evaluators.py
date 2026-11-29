@@ -53,23 +53,35 @@ def paired_difference(a: np.ndarray, b: np.ndarray) -> dict:
     return {"mean": float(d.mean()), "ci": [lo, hi], "separated": bool(lo > 0 or hi < 0)}
 
 
-def rank_strategies(summaries: dict, specs) -> list[dict]:
-    """Order strategies from best to worst.
+DEFAULT_LIMITS = {"min_success": 0.80, "max_failure": 0.05}
 
-    summaries[strategy_id][metric_key] holds 'mean', 'ci' and, for non-proportion metrics,
-    'p95', 'worst' and 'tail_mean'. `specs` are MetricSpec objects; m.role is one of
-    objective (operating cost PLUS penalties) | cost | service | completion | utilization.
-    'success' and 'failure' are always present.
 
-    Returns [{"id": str, "score": float (higher is better), "reason": str}, ...] best first.
+def rank_strategies(summaries: dict, specs, limits: dict | None = None) -> list[dict]:
+    """The winner is the CHEAPEST strategy that meets the user's minimum success rate and failure limit.
+
+    "Cheapest" is the mean objective cost (operating cost plus penalties). Strategies that miss a limit can
+    never win however cheap they are. They are listed after the qualifying ones, closest to the limits first.
+    If ranking[0]["qualifies"] is False there is NO acceptable winner. "borderline" means a 95% interval
+    straddles a limit, so pass/fail could change with more runs.
     """
-    # TODO(saransh): this is YOUR decision. The baseline below only looks at success probability,
-    # then average objective cost. It ignores failure risk and tail cost. See README "Your turn".
+    limits = {**DEFAULT_LIMITS, **(limits or {})}
+    low, high = limits["min_success"], limits["max_failure"]
     objective = next(m.key for m in specs if m.role == "objective")
-    order = sorted(summaries, key=lambda s: (-summaries[s]["success"]["mean"], summaries[s][objective]["mean"]))
-    return [{
-        "id": sid,
-        "score": float(len(order) - i),
-        "reason": f"success {summaries[sid]['success']['mean']:.1%}, "
-                  f"mean total cost {summaries[sid][objective]['mean']:,.0f}",
-    } for i, sid in enumerate(order)]
+    entries = []
+    for sid, summary in summaries.items():
+        success, failure, cost = summary["success"], summary["failure"], summary[objective]["mean"]
+        short = max(0.0, low - success["mean"]) + max(0.0, failure["mean"] - high)
+        missed = []
+        if success["mean"] < low:
+            missed.append(f"success {success['mean']:.1%} is below {low:.0%}")
+        if failure["mean"] > high:
+            missed.append(f"critical failure {failure['mean']:.1%} is above {high:.0%}")
+        # the edges matter: 10,000 successes out of 10,000 still cannot prove a 100% requirement
+        borderline = success["ci"][0] < low <= success["ci"][1] or failure["ci"][0] <= high < failure["ci"][1]
+        reason = "; ".join(missed) if missed else (
+            f"meets both limits (success {success['mean']:.1%}, critical failure {failure['mean']:.1%}) "
+            f"with mean total cost {cost:,.0f}")
+        entries.append({"id": sid, "qualifies": not missed, "borderline": bool(borderline), "reason": reason,
+                        "_order": (bool(missed), short, cost)})
+    entries.sort(key=lambda e: e.pop("_order"))
+    return [{**e, "score": float(len(entries) - i)} for i, e in enumerate(entries)]

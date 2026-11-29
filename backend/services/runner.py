@@ -33,7 +33,9 @@ class Runner:
         self.thread.start()
 
     def _new_pool(self):
-        return ProcessPoolExecutor(self.workers, mp_context=multiprocessing.get_context("spawn"))
+        # lower priority: the browser and this server stay responsive while every core is simulating
+        return ProcessPoolExecutor(self.workers, mp_context=multiprocessing.get_context("spawn"),
+                                   initializer=getattr(os, "nice", None), initargs=(10,) if hasattr(os, "nice") else ())
 
     def _mark_interrupted(self):
         with self.sessions.begin() as s:

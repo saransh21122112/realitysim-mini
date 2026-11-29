@@ -57,7 +57,7 @@ def test_rates_stay_in_range_and_trace_matches_the_statistics(sid):
     assert replay[sc.objective_key()] == pytest.approx(out[first.id][sc.objective_key()][4])
     trace = rec.export(sc.duration(p), sc.time_unit)
     ids = {n["id"] for n in trace["nodes"]}
-    assert ids
+    assert ids or trace["gauges"]  # a topic may have no map at all, but it must show something
     assert all({s["from"], s["to"]} <= ids and s["t1"] >= s["t0"] for m in trace["movers"] for s in m["segments"])
 
 
@@ -146,7 +146,22 @@ def test_engine_core_knows_nothing_about_any_domain():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     files = [*root.glob("simulation_engine/*.py"), *root.glob("backend/**/*.py"),
-             *root.glob("frontend/**/*.js"), *root.glob("frontend/*.html")]
+             *root.glob("frontend/src/**/*.js"), *root.glob("frontend/src/**/*.jsx"), *root.glob("frontend/*.html")]
     for path in files:
         text = path.read_text().lower()
-        assert "logistics" not in text and "from domains" not in text, path
+        assert "from domains" not in text, path
+        for word in ("logistics", "warehouse", "inventory", "supplier", "customer", "routing", "supply_chain",
+                     "service_desk", "weather", "public_health"):
+            assert word not in text, (path, word)
+
+
+def test_every_topic_uses_only_shapes_the_viewer_implements():
+    from pathlib import Path
+    from simulation_engine.base import EFFECTS, MOVER_SHAPES, NODE_SHAPES
+    viewer = (Path(__file__).resolve().parents[1] / "frontend/src/three/world.js").read_text()
+    assert all(f"  {shape}: () =>" in viewer for shape in NODE_SHAPES + MOVER_SHAPES)
+    for scenario in all_scenarios().values():
+        assert {v["shape"] for v in scenario.visuals.get("nodes", {}).values()} <= set(NODE_SHAPES), scenario.id
+        assert {v["shape"] for v in scenario.visuals.get("movers", {}).values()} <= set(MOVER_SHAPES), scenario.id
+        assert {i.effect for i in scenario.interventions if i.effect} <= set(EFFECTS), scenario.id
+        assert set(scenario.constraints) <= set(scenario.Params.model_fields), scenario.id

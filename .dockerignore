@@ -4,3 +4,6 @@ __pycache__
 .playwright-mcp
 data
 .env
+frontend/node_modules
+frontend/dist
+.git

@@ -17,8 +17,9 @@ failed = 0
 for scenario in client.get("/api/scenarios").json()["scenarios"]:
     presets = list(scenario["presets"])
     for label, body in (("default, 100k budget", {"max_runs": 100_000}),
-                        (f"{presets[0]} + tuning", {"max_runs": 1000, "seed": 7, "preset": presets[0],
-                                                    "tune": True, "tune_trials": 10})):
+                        (f"{presets[0] if presets else 'second seed'} + tuning",
+                         {"max_runs": 1000, "seed": 7, "preset": presets[0] if presets else None,
+                          "tune": True, "tune_trials": 10})):
         r = client.post("/api/experiments", json={"scenario_id": scenario["id"],
                                                   "name": f"{scenario['name']}: {label}", **body})
         r.raise_for_status()
@@ -33,12 +34,13 @@ for scenario in client.get("/api/scenarios").json()["scenarios"]:
         for s in res["strategies"]:
             t = client.get(f"/api/experiments/{eid}/trace", params={"strategy": s})
             t.raise_for_status()
-            assert t.json()["movers"], (scenario["id"], s)
+            assert t.json()["movers"] or t.json()["gauges"], (scenario["id"], s)  # map-free topics only have gauges
         top = res["ranking"][0]["id"]
-        gap = res["top_two"]
+        winner = top if res["ranking"][0]["qualifies"] else "none-qualify"
+        gap = res.get("top_two")
         print(f"{scenario['id']:24s} {label:28s} {e['status']:13s} n={res['runs_per_strategy']:>6,} "
-              f"{res['elapsed_s']:6.1f}s winner={top:14s} success={res['summaries'][top]['success']['mean']:.3f} "
-              f"{'separated' if gap['separated'] else 'tie'}", flush=True)
+              f"{res['elapsed_s']:6.1f}s winner={winner:14s} success={res['summaries'][top]['success']['mean']:.3f} "
+              f"{'' if not gap else 'separated' if gap['separated'] else 'tie'}", flush=True)
         if e["status"] == "not_converged":
             for f in res["assessment"]["failing"][:3]:
                 print(f"      unmet: {f['strategy']}/{f['metric']} half={f['half_width']:.4f} drift={f['drift']:.4f}")

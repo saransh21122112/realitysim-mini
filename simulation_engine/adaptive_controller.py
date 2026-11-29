@@ -75,7 +75,7 @@ def _gather(futures: list, should_cancel) -> list:
 
 def run_experiment(config: dict, executor: Executor | None = None, on_event=lambda e: None,
                    should_cancel=lambda: False, parallelism: int = 1) -> dict:
-    """config: scenario_id, params, strategies (ids), seed, max_runs, tune, tune_trials, preset, criteria, batch_size."""
+    """config: scenario_id, params, strategies (ids), seed, max_runs, tune, tune_trials, preset, criteria, limits, batch_size."""
     executor = executor or _Inline()
     scenario = get_scenario(config["scenario_id"])
     sid_list = config.get("strategies") or [s.id for s in scenario.strategies]
@@ -168,9 +168,11 @@ def run_experiment(config: dict, executor: Executor | None = None, on_event=lamb
               "elapsed_s": time.perf_counter() - started}
     if arrays is not None:
         summaries = evaluators.summarize_all(arrays, specs)
-        ranking = evaluators.rank_strategies(summaries, specs)
-        result.update(summaries=summaries, ranking=ranking, assessment=assessment)
-        if len(ranking) > 1:
+        limits = {**evaluators.DEFAULT_LIMITS, **(config.get("limits") or {})}
+        ranking = evaluators.rank_strategies(summaries, specs, limits)
+        result.update(summaries=summaries, ranking=ranking, assessment=assessment, limits=limits)
+        # the head-to-head cost comparison only means something between two acceptable strategies
+        if len(ranking) > 1 and ranking[1]["qualifies"]:
             key = scenario.objective_key()
             first, second = ranking[0]["id"], ranking[1]["id"]
             gap = evaluators.paired_difference(arrays[first][key], arrays[second][key])

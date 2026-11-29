@@ -1,3 +1,5 @@
+import { socketUrl } from "./api.js";
+
 // WebSocket client for the authoritative server-side session.
 export class LiveLink {
   constructor(handlers) {
@@ -9,7 +11,7 @@ export class LiveLink {
   }
 
   connect() {
-    this.socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/live`);
+    this.socket = new WebSocket(socketUrl("/ws/live"));
     this.socket.onopen = () => {
       this.handlers.onLink(true);
       if (this.request) {
@@ -23,7 +25,12 @@ export class LiveLink {
       if (data.type === "state") this.t = data.t;
       this.handlers[{ world: "onWorld", state: "onState", error: "onError" }[data.type]]?.(data);
     };
-    this.socket.onclose = () => { this.handlers.onLink(false); setTimeout(() => this.connect(), 1500); };
+    this.socket.onclose = () => { if (this.closed) return; this.handlers.onLink(false); setTimeout(() => this.connect(), 1500); };
+  }
+
+  close() {
+    this.closed = true;
+    this.socket.close();
   }
 
   send(command) {

@@ -205,3 +205,18 @@ def test_event_validation():
                 {"t": 1, "type": "traffic", "value": 99}):
         with pytest.raises(ValueError):
             sc.validate_events([bad], 12)
+
+
+@pytest.mark.parametrize("strategy", ["nearest", "deadline", "savings"])
+def test_stops_dropped_by_a_late_breakdown_are_picked_up_by_a_free_vehicle(strategy):
+    """One vehicle lost at any time of day, with four healthy ones and hours of shift left: nothing is lost."""
+    sc = get_scenario("logistics.routing")
+    _, p, ctx = world(sc.id, sc.Params().model_dump(), 42)
+    knobs = sc.strategy(strategy).defaults()
+    for run in range(3):
+        env = sc.sample_environment(p, ctx, rng_for(42, EVAL, run))
+        for vehicle in range(1, 6):
+            for step in range(1, 25):  # every quarter hour up to 6 h
+                event = {"t": step / 4, "type": "vehicle_breakdown", "value": vehicle}
+                result = sc.simulate(p, ctx, env, strategy, knobs, events=(event,))
+                assert result["completion_rate"] == 1.0, (run, vehicle, step / 4, result["completion_rate"])

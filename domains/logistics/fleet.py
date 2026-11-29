@@ -77,8 +77,12 @@ class FleetScenario(Scenario):
         Intervention("vehicle_breakdown", "Break down vehicle number (after its current job)", 1, 100, 1, integer=True),
         Intervention("demand", "Jobs per day (x normal)", 0.2, 3, 1.3),
         Intervention("traffic", "Traffic level (x normal)", 0.5, 3, 1.5),
-        Intervention("weather", "Bad weather severity", 0, 1, 0.6),
+        Intervention("weather", "Bad weather severity", 0, 1, 0.6, effect="rain"),
     )
+    order = 4
+    visuals = {'scenery': 'none', 'nodes': {'warehouse': {'shape': 'hall', 'color': '#3d8bff'}, 'supplier': {'shape': 'towers', 'color': '#a67cff'}, 'facility': {'shape': 'block', 'color': '#22c1b5'}, 'customer': {'shape': 'beacon', 'color': '#e6eefc'}}, 'movers': {'vehicle': {'shape': 'truck', 'color': '#ffd60a', 'idle': 'stay'}}}
+    constraints = ('budget', 'target_completion')
+    example = 'fleet maintenance for 25 trucks and 28 drivers'
     keywords = ("fleet", "maintenance", "utilisation", "utilization", "drivers")
     aliases = {"vehicles": ("vehicles", "trucks", "vans"), "drivers": ("drivers",), "budget": ("budget",),
                "orders_per_day": ("jobs per day", "orders per day", "jobs a day"),

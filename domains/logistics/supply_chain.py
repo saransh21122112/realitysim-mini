@@ -90,6 +90,10 @@ class SupplyChainScenario(Scenario):
         Intervention("transport_delay", "Extra transport delay (days)", 0, 30, 5),
         Intervention("material_shortage", "Primary material shortage (share of capacity lost)", 0, 1, 0.6),
     )
+    order = 3
+    visuals = {'scenery': 'none', 'nodes': {'warehouse': {'shape': 'hall', 'color': '#3d8bff'}, 'supplier': {'shape': 'towers', 'color': '#a67cff'}, 'facility': {'shape': 'block', 'color': '#22c1b5'}, 'customer': {'shape': 'block', 'color': '#22c1b5'}}, 'movers': {'flow': {'shape': 'truck', 'color': '#ffd60a', 'idle': 'hide'}, 'shipment': {'shape': 'packet', 'color': '#ff5fd2', 'idle': 'hide'}}}
+    constraints = ('budget', 'target_fill_rate')
+    example = 'supply chain with supplier failures and port delays'
     keywords = ("supply chain", "supplier", "disruption", "shortage", "resilien", "sourcing")
     aliases = {"daily_demand": ("units per day", "daily demand"), "budget": ("budget",),
                "primary_lead_days": ("day lead time",), "horizon_days": ("days",)}
@@ -177,7 +181,7 @@ class SupplyChainScenario(Scenario):
                     s["streak"] = 0
                     s["ok_days"] += 1
                 if rec and served:
-                    rec.move(f"OUT{day % 5}", "vehicle", "PLANT", "MKT", env.now + 0.1, env.now + 0.9)
+                    rec.move(f"OUT{day % 5}", "flow", "PLANT", "MKT", env.now + 0.1, env.now + 0.9)
 
                 switched = strategy_id == "reactive" and s["down_for"] >= knobs.get("detect_days", 99)
                 lead = leads[1] if switched else leads[0]
@@ -206,7 +210,7 @@ class SupplyChainScenario(Scenario):
                             env.process(shipment(qty, leads[i], w["delay"][i][day] + cond.value("transport_delay", day, 0.0), i))
                 s["holding"] += s["stock"] * p.holding_cost
                 if rec:
-                    rec.gauge("Inventory", env.now, s["stock"], d * 50, "PLANT")
+                    rec.gauge("Inventory", env.now, s["stock"], d * 50, "PLANT", low=0.05)
                 yield env.timeout(1)
 
         env.process(pipeline_seed())

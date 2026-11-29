@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import uuid
 
 from fastapi import APIRouter, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
@@ -8,11 +9,14 @@ from sqlalchemy import func, select
 from simulation_engine import registry
 from simulation_engine.base import Recorder
 from simulation_engine.monte_carlo import world
+from simulation_engine.recipe import Recipe
 from simulation_engine.scenario_generator import EVAL, apply_preset, rng_for
 
 from ..models.db import Experiment
-from ..schemas.experiment import CommandIn, ExperimentIn
+from ..llm.providers import ProviderError, get_provider, load_config
+from ..schemas.experiment import ApproveIn, ChatIn, CommandIn, DesignIn, ExperimentIn
 from ..services.command import interpret
+from ..services.computer import build_context
 from ..services.live import serve_live
 from ..services.runner import ACTIVE
 
@@ -29,9 +33,12 @@ def best_of(results: dict | None, scenario_id: str) -> dict | None:
     if not results or not results.get("ranking"):
         return None
     top = results["ranking"][0]
+    if top.get("qualifies") is False:  # results saved before limits existed have no flag
+        return {"id": None, "name": "No acceptable strategy", "acceptable": False, "success": None}
     scenario = registry.all_scenarios().get(scenario_id)
     name = next((s.name for s in scenario.strategies if s.id == top["id"]), top["id"]) if scenario else top["id"]
-    return {"id": top["id"], "name": name, "success": results["summaries"][top["id"]]["success"]["mean"]}
+    return {"id": top["id"], "name": name, "success": results["summaries"][top["id"]]["success"]["mean"],
+            "acceptable": True, "borderline": top.get("borderline", False)}
 
 
 def row_summary(e: Experiment) -> dict:
@@ -150,6 +157,97 @@ def trace(experiment_id: str, request: Request, strategy: str, run: int = Query(
 def interpret_command(body: CommandIn):
     """Turn a typed request into a configuration. It proposes; nothing runs until the user confirms."""
     return interpret(body.text, registry.all_scenarios())
+
+
+@router.get("/api/ai/status")
+def ai_status():
+    try:
+        provider = get_provider(load_config())
+    except (ProviderError, OSError, ValueError, KeyError) as exc:
+        return {"available": False, "reason": f"AI settings problem: {exc}"}
+    reason = provider.unavailable()
+    return {"available": reason is None, "reason": reason, "provider": provider.name,
+            "model": provider.options.get("model") or "provider default", "web_research": provider.web}
+
+
+@router.post("/api/ai/design", status_code=202)
+def start_design(body: DesignIn, request: Request):
+    try:
+        return {"id": request.app.state.designer.start(body.description.strip())}
+    except ProviderError as exc:
+        raise HTTPException(503, str(exc)) from None
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
+def design_job(request: Request, job_id: str) -> dict:
+    job = request.app.state.designer.get(job_id)
+    if not job:
+        raise HTTPException(404, "Design not found (drafts are lost when the server restarts)")
+    return job
+
+
+@router.get("/api/ai/design/{job_id}")
+def get_design(job_id: str, request: Request):
+    return design_job(request, job_id)
+
+
+@router.post("/api/ai/design/{job_id}/cancel")
+def cancel_design(job_id: str, request: Request):
+    design_job(request, job_id)
+    request.app.state.designer.cancel(job_id)
+    return {"cancelling": True}
+
+
+@router.post("/api/ai/design/{job_id}/approve", status_code=201)
+def approve_design(job_id: str, body: ApproveIn, request: Request):
+    """The only way an AI draft becomes a runnable model: an explicit approval, with the user's edits."""
+    job = design_job(request, job_id)
+    if job["scenario_id"]:
+        return {"scenario_id": job["scenario_id"]}
+    if job["status"] != "ready":
+        raise HTTPException(409, "This design is not ready to approve")
+    data = copy.deepcopy(job["draft"]["recipe"])
+    inputs = {p["key"]: p for p in data["parameters"]}
+    if unknown := set(body.values) - set(inputs):
+        invalid([{"field": "values", "message": f"Unknown inputs: {sorted(unknown)}"}])
+    for key, value in body.values.items():
+        if value != inputs[key]["value"]:
+            inputs[key].update(value=value, basis="user", source=None, rationale="Edited by the user before approval.")
+            inputs[key]["minimum"] = min(inputs[key]["minimum"], value)
+            inputs[key]["maximum"] = max(inputs[key]["maximum"], value)
+    try:
+        job["scenario_id"] = registry.save_recipe(Recipe.model_validate(data))
+    except (ValidationError, ValueError) as exc:
+        invalid([{"field": "values", "message": str(exc)[:500]}])
+    return {"scenario_id": job["scenario_id"]}
+
+
+@router.post("/api/ai/chat")
+def chat(body: ChatIn, request: Request):
+    """One Computer turn. It returns words and proposed actions; it changes nothing."""
+    if len(str(body.live)) > 6000:
+        invalid([{"field": "live", "message": "too large"}])
+    experiment = None
+    if body.experiment_id:  # results are read from storage, so the browser cannot make them up
+        with request.app.state.sessions() as s:
+            row = s.get(Experiment, body.experiment_id)
+        if row:
+            experiment = {"scenario_id": row.scenario_id, "status": row.status, "results": row.results}
+    context = build_context(body.scenario_id, body.inputs, body.live, experiment)
+    try:
+        return request.app.state.computer.turn(body.message, [t.model_dump() for t in body.history], context,
+                                               body.scenario_id)
+    except ProviderError as exc:
+        raise HTTPException(503, str(exc)) from None
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
+@router.post("/api/ai/chat/stop")
+def stop_chat(request: Request):
+    request.app.state.computer.stop()
+    return {"stopping": True}
 
 
 def same_origin(socket: WebSocket) -> bool:

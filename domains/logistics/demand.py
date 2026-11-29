@@ -142,6 +142,10 @@ class DemandScenario(Scenario):
         Intervention("demand", "Actual demand (x forecast world)", 0.2, 4, 1.3),
         Intervention("supplier_delay", "Extra replenishment delay (days)", 0, 30, 4),
     )
+    order = 5
+    visuals = {'scenery': 'none', 'nodes': {'warehouse': {'shape': 'hall', 'color': '#3d8bff'}, 'supplier': {'shape': 'towers', 'color': '#a67cff'}, 'facility': {'shape': 'block', 'color': '#22c1b5'}, 'customer': {'shape': 'block', 'color': '#22c1b5'}}, 'movers': {'flow': {'shape': 'truck', 'color': '#ffd60a', 'idle': 'hide'}, 'shipment': {'shape': 'packet', 'color': '#ff5fd2', 'idle': 'hide'}}}
+    constraints = ('budget', 'target_fill_rate', 'storage_capacity')
+    example = 'forecast seasonal demand for 60 days'
     keywords = ("forecast", "forecasting", "demand forecasting", "seasonal", "historical demand")
     aliases = {"base_demand": ("units per day", "daily demand"), "forecast_days": ("days",), "budget": ("budget",),
                "storage_capacity": ("storage capacity",), "lead_time_days": ("day lead time",)}
@@ -230,9 +234,9 @@ class DemandScenario(Scenario):
             holding += stock * p.holding_cost
             stock_sum += stock
             if rec:
-                rec.move(f"OUT{day % 5}", "vehicle", "WH", "MKT", day + 0.1, day + 0.9)
-                rec.gauge("Inventory", day, stock, p.storage_capacity, "WH")
-                rec.gauge("Demand", day, actual, max(demand) or 1, "MKT")
+                rec.move(f"OUT{day % 5}", "flow", "WH", "MKT", day + 0.1, day + 0.9)
+                rec.gauge("Inventory", day, stock, p.storage_capacity, "WH", low=0.05)
+                rec.gauge("Demand", day, actual, max(demand) or 1, "MKT", high=None)
                 if sold < actual:
                     rec.event(day, f"Stockout: {actual - sold:,.0f} units lost", "WH", "bad")
         total = sum(demand)

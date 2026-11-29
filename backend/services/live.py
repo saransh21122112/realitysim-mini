@@ -12,7 +12,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
 from simulation_engine import registry
-from simulation_engine.base import Recorder
+from simulation_engine.base import EFFECTS, Recorder
 from simulation_engine.monte_carlo import world
 from simulation_engine.scenario_generator import EVAL, apply_preset, rng_for
 
@@ -83,11 +83,15 @@ class LiveSim:
 
     # -- state sent to the viewer
     def world_message(self) -> dict:
-        return {"type": "world", "scenario_id": self.scenario.id, "style": self.scenario.world_style,
+        return {"type": "world", "scenario_id": self.scenario.id, "visuals": self.scenario.visuals,
                 "time_unit": self.scenario.time_unit, "duration": self.duration, "change_limit": self.limit,
                 "strategy": self.spec.id, "knobs": self.knobs, "params": self.params, "seed": self.seed,
                 "run": self.run, "changes": self.events, "nodes": self.trace["nodes"],
                 "edges": self.trace["edges"],
+                "has_visuals": bool(self.trace["nodes"] or self.trace["gauges"] or self.trace["movers"]),
+                "effects": {name: [e for e in self.events
+                                   if any(i.id == e["type"] and i.effect == name for i in self.scenario.interventions)]
+                            for name in EFFECTS},
                 "timeline": [{"t": e["t"], "level": e["level"], "text": e["text"]}
                              for e in self.trace["events"] if e["level"] != "info"][:600]}
 
@@ -114,8 +118,8 @@ class LiveSim:
                     km = math.dist((a["x"], a["y"]), (b["x"], b["y"])) * self.scenario.km_per_unit
                     agent["speed"] = km / max(segment["t1"] - segment["t0"], 1e-9)
             else:
-                # idle shipments and recurring outbound flows are not shown; vehicles stay where they stopped
-                if m["kind"] != "vehicle" or m["id"].startswith("OUT"):
+                # an idle mover stays where it stopped only if its topic says so
+                if self.scenario.visuals.get("movers", {}).get(m["kind"], {}).get("idle") != "stay":
                     continue
                 node = self.nodes[last["to"] if last else m["segments"][0]["from"]]
                 agent.update(x=node["x"], y=node["y"], moving=False,
@@ -132,11 +136,14 @@ class LiveSim:
             value = next((v for at, v in reversed(g["points"]) if at <= t), None)
             if value is None:
                 continue
-            gauges.append({"label": g["label"], "node": g["node"], "value": value, "max": g["max"]})
-            if value >= 0.9 * g["max"]:
+            history = [pt for pt in g["points"] if pt[0] <= t]
+            stride = max(1, len(history) // 60)
+            gauges.append({"label": g["label"], "node": g["node"], "value": value, "max": g["max"],
+                           "high": g["high"], "low": g["low"], "trail": history[::-1][::stride][::-1]})
+            if g["high"] is not None and value >= g["high"] * g["max"]:
                 risks.append({"level": "warn", "text": f"{g['label']} near its limit ({value:,.0f})"})
-            elif value <= 0.05 * g["max"] and g["label"] == "Inventory":
-                risks.append({"level": "bad", "text": f"Inventory almost empty ({value:,.0f})"})
+            elif g["low"] is not None and value <= g["low"] * g["max"]:
+                risks.append({"level": "bad", "text": f"{g['label']} very low ({value:,.0f})"})
         window = self.duration / 20
         recent = [e for e in past if e["level"] != "info" and t - e["t"] <= window]
         risks += [{"level": e["level"], "text": e["text"]} for e in recent[-5:]]
@@ -194,6 +201,8 @@ async def serve_live(socket: WebSocket):
                         await socket.send_json(sim.world_message())
                     elif sim is None:
                         raise ValueError("No simulation loaded")
+                    elif command == "refresh":
+                        pass  # just resend the current state
                     elif command == "play":
                         if sim.t >= sim.duration:
                             sim.t = 0.0
