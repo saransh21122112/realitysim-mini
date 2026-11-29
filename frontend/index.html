@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RealitySim Holodeck</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="css/holodeck.css">
+  <link rel="icon" href="data:,">
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script type="importmap">
+    {"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+                 "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+  </script>
+</head>
+<body class="booting">
+  <div id="chamber" aria-label="3D simulation chamber" role="img"></div>
+
+  <header id="top" class="holo" aria-label="System status"></header>
+  <aside id="left" class="holo panel" data-title="Simulation configuration"></aside>
+  <aside id="right" class="holo panel" data-title="Simulation intelligence"></aside>
+  <section id="bottom" class="holo panel" data-title="Time controls"></section>
+  <form id="command" class="holo" aria-label="Simulation command"></form>
+  <div id="proposal" class="holo" hidden></div>
+  <div id="observatory" hidden role="dialog" aria-modal="true" aria-label="Observatory"></div>
+  <div id="toast" role="alert" hidden></div>
+
+  <div id="intro">
+    <div class="intro-core">
+      <h1 class="logo">RealitySim</h1>
+      <p class="online">SIMULATION ENVIRONMENT ONLINE</p>
+      <button id="begin" type="button">Create new simulation</button>
+    </div>
+    <button id="skip" type="button" class="ghost">Skip intro</button>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"   # no authentication: keep it on this machine only
+    volumes:
+      - realitysim-data:/app/data
+    restart: unless-stopped
+volumes:
+  realitysim-data:

@@ -1,0 +1,190 @@
+import asyncio
+import uuid
+
+from fastapi import APIRouter, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from pydantic import ValidationError
+from sqlalchemy import func, select
+
+from simulation_engine import registry
+from simulation_engine.base import Recorder
+from simulation_engine.monte_carlo import world
+from simulation_engine.scenario_generator import EVAL, apply_preset, rng_for
+
+from ..models.db import Experiment
+from ..schemas.experiment import CommandIn, ExperimentIn
+from ..services.command import interpret
+from ..services.live import serve_live
+from ..services.runner import ACTIVE
+
+router = APIRouter()
+DISCLAIMER = ("Probabilities are frequencies inside a simulation under documented model assumptions. "
+              "They are not verified real-world probabilities.")
+
+
+def invalid(errors: list[dict]):
+    raise HTTPException(422, detail=errors)
+
+
+def best_of(results: dict | None, scenario_id: str) -> dict | None:
+    if not results or not results.get("ranking"):
+        return None
+    top = results["ranking"][0]
+    scenario = registry.all_scenarios().get(scenario_id)
+    name = next((s.name for s in scenario.strategies if s.id == top["id"]), top["id"]) if scenario else top["id"]
+    return {"id": top["id"], "name": name, "success": results["summaries"][top["id"]]["success"]["mean"]}
+
+
+def row_summary(e: Experiment) -> dict:
+    return {"id": e.id, "name": e.name, "scenario_id": e.scenario_id, "status": e.status,
+            "created_at": e.created_at.isoformat(), "elapsed_s": e.elapsed_s, "total_runs": e.total_runs,
+            "runs_per_strategy": (e.results or {}).get("runs_per_strategy", 0),
+            "best": best_of(e.results, e.scenario_id),
+            "parent_id": e.config.get("parent_id"), "branch": e.config.get("branch", "")}
+
+
+@router.get("/api/scenarios")
+def scenarios():
+    return {"domains": registry.all_domains(), "disclaimer": DISCLAIMER,
+            "scenarios": [s.describe() for s in registry.all_scenarios().values()]}
+
+
+@router.get("/api/dashboard")
+def dashboard(request: Request):
+    with request.app.state.sessions() as s:
+        total = s.scalar(select(func.coalesce(func.sum(Experiment.total_runs), 0)))
+        active = s.scalar(select(func.count()).select_from(Experiment).where(Experiment.status.in_(ACTIVE)))
+        average = s.scalar(select(func.avg(Experiment.elapsed_s))
+                           .where(Experiment.status.in_(("converged", "not_converged"))))
+        latest = s.scalars(select(Experiment).order_by(Experiment.created_at.desc()).limit(8)).all()
+        count = s.scalar(select(func.count()).select_from(Experiment))
+    return {"total_strategy_runs": total, "active": active, "experiments": count,
+            "average_execution_s": average, "latest": [row_summary(e) for e in latest]}
+
+
+@router.get("/api/experiments")
+def list_experiments(request: Request, limit: int = Query(200, ge=1, le=1000)):
+    with request.app.state.sessions() as s:
+        rows = s.scalars(select(Experiment).order_by(Experiment.created_at.desc()).limit(limit)).all()
+    return [row_summary(e) for e in rows]
+
+
+@router.post("/api/experiments", status_code=201)
+def create_experiment(body: ExperimentIn, request: Request):
+    try:
+        scenario = registry.get_scenario(body.scenario_id)
+    except ValueError as exc:
+        invalid([{"field": "scenario_id", "message": str(exc)}])
+    strategies = body.strategies or [s.id for s in scenario.strategies]
+    known = {s.id for s in scenario.strategies}
+    if len(set(strategies)) != len(strategies) or not set(strategies) <= known:
+        invalid([{"field": "strategies", "message": f"Choose distinct strategies from {sorted(known)}"}])
+    try:
+        effective = apply_preset(scenario, body.params, body.preset)
+    except ValidationError as exc:
+        invalid([{"field": ".".join(map(str, e["loc"])) or "settings", "message": e["msg"]} for e in exc.errors()])
+    except ValueError as exc:
+        invalid([{"field": "preset", "message": str(exc)}])
+    try:
+        events = scenario.validate_events([e.model_dump() for e in body.events],
+                                          scenario.duration(scenario.Params(**effective)))
+    except ValueError as exc:
+        invalid([{"field": "events", "message": str(exc)}])
+    runner = request.app.state.runner
+    if len(runner.cancels) >= 10:
+        raise HTTPException(429, "Too many experiments queued. Wait or cancel one.")
+    config = body.model_dump()
+    config["strategies"], config["events"] = strategies, events
+    # store the settings actually simulated (preset already applied) so re-runs are exact
+    config["base_params"], config["params"] = config["params"], effective
+    experiment_id = uuid.uuid4().hex
+    name = body.name.strip() or f"{scenario.name} #{experiment_id[:4]}"
+    with request.app.state.sessions.begin() as s:
+        s.add(Experiment(id=experiment_id, name=name, scenario_id=scenario.id, status="queued", config=config))
+    runner.submit(experiment_id, {**config, "preset": None})
+    return {"id": experiment_id}
+
+
+def load(request, experiment_id) -> Experiment:
+    with request.app.state.sessions() as s:
+        row = s.get(Experiment, experiment_id)
+    if not row:
+        raise HTTPException(404, "Experiment not found")
+    return row
+
+
+@router.get("/api/experiments/{experiment_id}")
+def get_experiment(experiment_id: str, request: Request):
+    e = load(request, experiment_id)
+    return {**row_summary(e), "config": e.config, "results": e.results, "error": e.error,
+            "live": request.app.state.runner.snapshot(experiment_id), "disclaimer": DISCLAIMER}
+
+
+@router.post("/api/experiments/{experiment_id}/cancel")
+def cancel_experiment(experiment_id: str, request: Request):
+    load(request, experiment_id)
+    if not request.app.state.runner.cancel(experiment_id):
+        raise HTTPException(409, "Experiment is not running")
+    return {"cancelling": True}
+
+
+@router.get("/api/experiments/{experiment_id}/trace")
+def trace(experiment_id: str, request: Request, strategy: str, run: int = Query(0, ge=0, le=99_999)):
+    """Replay one real evaluation run with a recorder attached."""
+    e = load(request, experiment_id)
+    live = request.app.state.runner.snapshot(experiment_id) or {}
+    knobs_by_strategy = (e.results or {}).get("strategies") or live.get("strategies")
+    if not knobs_by_strategy:
+        raise HTTPException(409, "Strategy settings are not ready yet")
+    if strategy not in knobs_by_strategy:
+        raise HTTPException(404, "Strategy was not part of this experiment")
+    scenario, p, ctx = world(e.scenario_id, e.config["params"], e.config["seed"])
+    recorder = Recorder()
+    env = scenario.sample_environment(p, ctx, rng_for(e.config["seed"], EVAL, run))
+    metrics = scenario.simulate(p, ctx, env, strategy, knobs_by_strategy[strategy], recorder,
+                                events=tuple(e.config.get("events", [])))
+    return {**recorder.export(scenario.duration(p), scenario.time_unit), "run": run, "strategy": strategy,
+            "metrics": {k: float(v) for k, v in metrics.items()}}
+
+
+@router.post("/api/interpret")
+def interpret_command(body: CommandIn):
+    """Turn a typed request into a configuration. It proposes; nothing runs until the user confirms."""
+    return interpret(body.text, registry.all_scenarios())
+
+
+def same_origin(socket: WebSocket) -> bool:
+    origin = socket.headers.get("origin")  # block other websites from driving or reading local simulations
+    return not origin or origin.split("://", 1)[-1] == socket.headers.get("host")
+
+
+@router.websocket("/ws/live")
+async def live_socket(socket: WebSocket):
+    if not same_origin(socket):
+        await socket.close(code=1008)
+        return
+    await socket.accept()
+    await serve_live(socket)
+
+
+@router.websocket("/ws/experiments/{experiment_id}")
+async def progress_socket(socket: WebSocket, experiment_id: str):
+    if not same_origin(socket):
+        await socket.close(code=1008)
+        return
+    await socket.accept()
+    runner, version = socket.app.state.runner, -1
+    try:
+        while True:
+            state = runner.snapshot(experiment_id)
+            if state is None:
+                await socket.send_json({"status": "unknown"})
+                break
+            if state["version"] != version:
+                version = state["version"]
+                await socket.send_json(state)
+            if state["phase"] == "finished":
+                break
+            await asyncio.sleep(0.25)
+        await socket.close()
+    except (WebSocketDisconnect, RuntimeError):
+        pass

@@ -1,0 +1,38 @@
+"""Storage. Portable SQLAlchemy types only, so DATABASE_URL can point at PostgreSQL later (untested)."""
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+from sqlalchemy import JSON, DateTime, Float, Integer, String, Text, create_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+
+
+def utcnow():
+    return datetime.now(timezone.utc)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Experiment(Base):
+    __tablename__ = "experiments"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    scenario_id: Mapped[str] = mapped_column(String(80), index=True)
+    status: Mapped[str] = mapped_column(String(20), index=True)
+    config: Mapped[dict] = mapped_column(JSON)
+    results: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    total_runs: Mapped[int] = mapped_column(Integer, default=0)   # strategy-runs executed
+    elapsed_s: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+def make_session_factory(url: str | None = None):
+    url = url or os.environ.get("DATABASE_URL") or \
+        f"sqlite:///{Path(__file__).resolve().parents[2] / 'data' / 'realitysim.db'}"
+    engine = create_engine(url, connect_args={"check_same_thread": False} if url.startswith("sqlite") else {})
+    Base.metadata.create_all(engine)
+    return sessionmaker(engine, expire_on_commit=False)
