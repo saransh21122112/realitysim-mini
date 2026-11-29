@@ -1,0 +1,60 @@
+flowchart TB
+    you(["You: click, type or speak"])
+
+    subgraph browser["1 · Browser"]
+        direction LR
+        console["Command console<br/>text and voice"]
+        panels["Panels, analysis<br/>settings, results"]
+        chamber["3D chamber<br/>draws server values"]
+        approve["Approval rules<br/>AI changes wait for you"]
+    end
+
+    subgraph server["2 · Local server"]
+        direction LR
+        live["Live session<br/>owns time and positions"]
+        runner["Experiment runner<br/>background job queue"]
+        computer["Computer chat<br/>answers and proposes"]
+        designer["Model designer<br/>drafts, you approve"]
+    end
+
+    subgraph engine["3 · Engine"]
+        direction LR
+        controller["Adaptive controller<br/>more runs or stop, tuning"]
+        workers["Monte Carlo workers<br/>many processor cores"]
+        stats["Statistics and winner<br/>cheapest within limits"]
+        contract{{"Shared topic<br/>contract"}}
+        controller --> workers --> stats
+        workers --> contract
+    end
+
+    subgraph disk["4 · On your disk"]
+        direction LR
+        builtin["Built-in topics<br/>logistics<br/>and samples"]
+        recipes["Approved AI recipes<br/>data, not code"]
+        db[("Saved experiments<br/>SQLite")]
+    end
+
+    subgraph outside["Outside (optional)"]
+        direction LR
+        speech["Browser speech service"]
+        ai["AI service<br/>Claude Code by default"]
+        web["Web search<br/>design only"]
+    end
+
+    you <--> browser
+    chamber <-->|"commands,<br/>live values"| live
+    panels <-->|"experiments,<br/>progress"| runner
+    approve <-->|"chat,<br/>proposals"| computer
+    approve <-->|"draft,<br/>approval"| designer
+    live -->|"one run"| contract
+    runner -->|"many runs"| controller
+    contract -->|"loads"| builtin
+    contract -->|"loads"| recipes
+    runner -->|"results"| db
+    console -. "audio if<br/>mic is on" .-> speech
+    computer <-. "AI only" .-> ai
+    designer <-. "AI only" .-> ai
+    ai <-.-> web
+
+    classDef ext stroke:#7c4dbe,stroke-width:2px,stroke-dasharray:6 4
+    class speech,ai,web ext

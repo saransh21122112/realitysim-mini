@@ -28,3 +28,4 @@ ol.flow li.you { border-color: var(--warn); background: var(--warnbg); } ol.flow
 figure { margin: 14px 0; } figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; } figcaption { color: var(--muted); font-size: .88rem; margin-top: 6px; }
 .scroll { overflow-x: auto; } table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 10px; } th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); } th { color: var(--muted); font-weight: 600; }
 .toc { columns: 2; padding-left: 1.2rem; } @media (max-width: 640px) { .toc { columns: 1; } h1 { font-size: 1.6rem; } }
+figure.diagram { overflow-x: auto; } figure.diagram img { min-width: 760px; }

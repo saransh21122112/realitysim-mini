@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 870" width="1200" height="870" role="img" aria-labelledby="t d">
+<title id="t">RealitySim architecture</title>
+<desc id="d">You use the browser. It talks to a local server, which uses a topic-neutral simulation engine. The engine loads built-in topics and approved AI recipes through one shared contract. The server saves experiments in SQLite. Voice and AI features optionally use services outside your computer.</desc>
+<style>
+  :root { --bg:#ffffff; --text:#101828; --muted:#475467; --group:#eef3fd; --edge:#c3d0ea; --node:#ffffff; --line:#4a5d82; --accent:#0a56d1; --out:#6b3fb5; --outbg:#f5f0fd; --you:#fff4e0; --youedge:#b86e00; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1116; --text:#f5f8fd; --muted:#bcc5d3; --group:#151f2e; --edge:#32435f; --node:#1d2533; --line:#93a8cc; --accent:#5fdcff; --out:#c4a3ff; --outbg:#201a31; --you:#33270c; --youedge:#ffc233; } }
+  text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; fill: var(--text); }
+  .bg { fill: var(--bg); } .group { fill: var(--group); stroke: var(--edge); stroke-width: 1.5; }
+  .outside { fill: var(--outbg); stroke: var(--out); stroke-width: 1.5; stroke-dasharray: 7 5; }
+  .sub-group { fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 3 3; }
+  .box { fill: var(--node); stroke: var(--edge); stroke-width: 1.5; } .ext { fill: var(--node); stroke: var(--out); stroke-width: 1.5; }
+  .bar { fill: var(--node); stroke: var(--accent); stroke-width: 1.5; } .you { fill: var(--you); stroke: var(--youedge); stroke-width: 1.5; }
+  .gtitle { font-size: 14px; font-weight: 700; } .gnote { font-size: 12px; fill: var(--muted); }
+  .title { font-size: 13.5px; font-weight: 700; } .sub { font-size: 12px; fill: var(--muted); }
+  .line { fill: none; stroke: var(--line); stroke-width: 1.7; } .dash { stroke: var(--out); stroke-dasharray: 6 4; }
+  .tag { fill: var(--bg); stroke: var(--edge); } .lab { font-size: 11.5px; } .head { fill: var(--line); }
+  .key { font-size: 12px; fill: var(--muted); }
+</style>
+<defs>
+  <marker id="end" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head" d="M0 0L10 5L0 10z"/></marker>
+  <marker id="start" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head" d="M10 0L0 5L10 10z"/></marker>
+</defs>
+<rect class="bg" width="1200" height="870"/>
+<g class="node"><rect class="you" x="362" y="14" width="200" height="40" rx="10"/>
+<text class="title" x="462.0" y="39.5" text-anchor="middle">You: click, type or speak</text>
+</g>
+<rect class="group" x="30" y="88" width="868" height="122" rx="14"/>
+<text class="gtitle" x="44" y="110">1  Browser</text>
+<text class="gnote" x="884" y="110" text-anchor="end">shows and asks; never calculates results</text>
+<rect class="group" x="30" y="292" width="868" height="124" rx="14"/>
+<text class="gtitle" x="44" y="314">2  Server</text>
+<rect class="group" x="30" y="500" width="868" height="156" rx="14"/>
+<text class="gtitle" x="44" y="522">3  Engine</text>
+<text class="gnote" x="884" y="522" text-anchor="end">knows no topic</text>
+<rect class="group" x="30" y="700" width="868" height="118" rx="14"/>
+<text class="gtitle" x="44" y="722">4  Topics and storage</text>
+<text class="gnote" x="884" y="722" text-anchor="end">on your disk</text>
+<rect class="outside" x="940" y="88" width="236" height="568" rx="14"/>
+<text class="gtitle" x="954" y="110">Outside your computer</text>
+<rect class="sub-group" x="462" y="320" width="428" height="88" rx="12"/>
+<g class="node"><rect class="box" x="50" y="126" width="196" height="68" rx="10"/>
+<text class="title" x="148.0" y="157.5" text-anchor="middle">Command console</text>
+<text class="sub" x="148.0" y="175.5" text-anchor="middle">text and voice</text>
+</g>
+<g class="node"><rect class="box" x="260" y="126" width="196" height="68" rx="10"/>
+<text class="title" x="358.0" y="157.5" text-anchor="middle">Panels and analysis</text>
+<text class="sub" x="358.0" y="175.5" text-anchor="middle">settings, results, charts</text>
+</g>
+<g class="node"><rect class="box" x="470" y="126" width="196" height="68" rx="10"/>
+<text class="title" x="568.0" y="157.5" text-anchor="middle">3D chamber</text>
+<text class="sub" x="568.0" y="175.5" text-anchor="middle">draws server values</text>
+</g>
+<g class="node"><rect class="box" x="680" y="126" width="196" height="68" rx="10"/>
+<text class="title" x="778.0" y="157.5" text-anchor="middle">Approval rules</text>
+<text class="sub" x="778.0" y="175.5" text-anchor="middle">AI changes wait for you</text>
+</g>
+<g class="node"><rect class="box" x="50" y="330" width="196" height="68" rx="10"/>
+<text class="title" x="148.0" y="361.5" text-anchor="middle">Live session</text>
+<text class="sub" x="148.0" y="379.5" text-anchor="middle">owns time and positions</text>
+</g>
+<g class="node"><rect class="box" x="260" y="330" width="196" height="68" rx="10"/>
+<text class="title" x="358.0" y="361.5" text-anchor="middle">Experiment runner</text>
+<text class="sub" x="358.0" y="379.5" text-anchor="middle">background job queue</text>
+</g>
+<g class="node"><rect class="box" x="470" y="330" width="196" height="68" rx="10"/>
+<text class="title" x="568.0" y="361.5" text-anchor="middle">Computer (chat)</text>
+<text class="sub" x="568.0" y="379.5" text-anchor="middle">answers and proposes</text>
+</g>
+<g class="node"><rect class="box" x="682" y="330" width="196" height="68" rx="10"/>
+<text class="title" x="780.0" y="361.5" text-anchor="middle">Model designer</text>
+<text class="sub" x="780.0" y="379.5" text-anchor="middle">drafts; you approve</text>
+</g>
+<g class="node"><rect class="box" x="260" y="538" width="196" height="62" rx="10"/>
+<text class="title" x="358.0" y="566.5" text-anchor="middle">Adaptive controller</text>
+<text class="sub" x="358.0" y="584.5" text-anchor="middle">more runs or stop; tuning</text>
+</g>
+<g class="node"><rect class="box" x="470" y="538" width="196" height="62" rx="10"/>
+<text class="title" x="568.0" y="566.5" text-anchor="middle">Monte Carlo workers</text>
+<text class="sub" x="568.0" y="584.5" text-anchor="middle">many processor cores</text>
+</g>
+<g class="node"><rect class="box" x="680" y="538" width="196" height="62" rx="10"/>
+<text class="title" x="778.0" y="566.5" text-anchor="middle">Statistics and winner</text>
+<text class="sub" x="778.0" y="584.5" text-anchor="middle">cheapest within limits</text>
+</g>
+<g class="node"><rect class="bar" x="50" y="614" width="826" height="30" rx="10"/>
+<text class="title" x="463.0" y="634.5" text-anchor="middle">One shared topic contract: settings, random world, plans, measures, 3D description</text>
+</g>
+<g class="node"><rect class="box" x="50" y="736" width="264" height="66" rx="10"/>
+<text class="title" x="182.0" y="758.5" text-anchor="middle">Built-in topics</text>
+<text class="sub" x="182.0" y="776.5" text-anchor="middle">domains/ : logistics,</text>
+<text class="sub" x="182.0" y="792.5" text-anchor="middle">support desk, outbreak</text>
+</g>
+<g class="node"><rect class="box" x="331" y="736" width="264" height="66" rx="10"/>
+<text class="title" x="463.0" y="758.5" text-anchor="middle">Approved AI recipes</text>
+<text class="sub" x="463.0" y="776.5" text-anchor="middle">data/recipes/ : data, not code;</text>
+<text class="sub" x="463.0" y="792.5" text-anchor="middle">run by the safe recipe engine</text>
+</g>
+<g class="node"><rect class="box" x="612" y="736" width="264" height="66" rx="10"/>
+<text class="title" x="744.0" y="758.5" text-anchor="middle">Saved experiments</text>
+<text class="sub" x="744.0" y="776.5" text-anchor="middle">SQLite: settings, seed,</text>
+<text class="sub" x="744.0" y="792.5" text-anchor="middle">decisions, results</text>
+</g>
+<g class="node"><rect class="ext" x="958" y="126" width="200" height="68" rx="10"/>
+<text class="title" x="1058.0" y="157.5" text-anchor="middle">Browser speech service</text>
+<text class="sub" x="1058.0" y="175.5" text-anchor="middle">turns audio into text</text>
+</g>
+<g class="node"><rect class="ext" x="958" y="330" width="200" height="68" rx="10"/>
+<text class="title" x="1058.0" y="361.5" text-anchor="middle">AI service</text>
+<text class="sub" x="1058.0" y="379.5" text-anchor="middle">Claude Code by default</text>
+</g>
+<g class="node"><rect class="ext" x="958" y="538" width="200" height="62" rx="10"/>
+<text class="title" x="1058.0" y="566.5" text-anchor="middle">Web search</text>
+<text class="sub" x="1058.0" y="584.5" text-anchor="middle">used by design only</text>
+</g>
+<path class="line" d="M462 54 L462 86" marker-end="url(#end)" marker-start="url(#start)"/>
+<path class="line" d="M148 196 L148 327" marker-end="url(#end)" marker-start="url(#start)"/>
+<rect class="tag" x="62.0" y="236" width="172.0" height="33" rx="5"/>
+<text class="lab" x="148" y="248" text-anchor="middle">WebSocket: commands down,</text>
+<text class="lab" x="148" y="263" text-anchor="middle">positions and values up</text>
+<path class="line" d="M358 196 L358 327" marker-end="url(#end)" marker-start="url(#start)"/>
+<rect class="tag" x="272.0" y="236" width="172.0" height="33" rx="5"/>
+<text class="lab" x="358" y="248" text-anchor="middle">start experiment;</text>
+<text class="lab" x="358" y="263" text-anchor="middle">progress and results back</text>
+<path class="line" d="M568 196 L568 317" marker-end="url(#end)" marker-start="url(#start)"/>
+<rect class="tag" x="501.2" y="236" width="133.60000000000002" height="33" rx="5"/>
+<text class="lab" x="568" y="248" text-anchor="middle">chat message;</text>
+<text class="lab" x="568" y="263" text-anchor="middle">reply and proposals</text>
+<path class="line" d="M778 196 L778 317" marker-end="url(#end)" marker-start="url(#start)"/>
+<rect class="tag" x="698.4" y="236" width="159.20000000000002" height="33" rx="5"/>
+<text class="lab" x="778" y="248" text-anchor="middle">your description;</text>
+<text class="lab" x="778" y="263" text-anchor="middle">draft and your approval</text>
+<path class="line" d="M148 398 L148 611" marker-end="url(#end)"/>
+<rect class="tag" x="87.6" y="450" width="120.80000000000001" height="33" rx="5"/>
+<text class="lab" x="148" y="462" text-anchor="middle">simulates one run</text>
+<text class="lab" x="148" y="477" text-anchor="middle">and records it</text>
+<path class="line" d="M358 398 L358 535" marker-end="url(#end)"/>
+<rect class="tag" x="291.2" y="450" width="133.60000000000002" height="18" rx="5"/>
+<text class="lab" x="358" y="462" text-anchor="middle">run this experiment</text>
+<path class="line" d="M456 569 L467 569" marker-end="url(#end)"/>
+<path class="line" d="M666 569 L677 569" marker-end="url(#end)"/>
+<path class="line" d="M568 600 L568 611" marker-end="url(#end)"/>
+<path class="line" d="M262 644 L262 733" marker-end="url(#end)"/>
+<path class="line" d="M463 644 L463 733" marker-end="url(#end)"/>
+<rect class="tag" x="317.6" y="670" width="88.80000000000001" height="18" rx="5"/>
+<text class="lab" x="362" y="682" text-anchor="middle">loads topics</text>
+<path class="line dash" d="M898 160 L955 160" marker-end="url(#end)"/>
+<rect class="tag" x="952.8" y="214" width="210.4" height="18" rx="5"/>
+<text class="lab" x="1058" y="226" text-anchor="middle">audio, only while the mic is on</text>
+<path class="line dash" d="M890 364 L955 364" marker-end="url(#end)" marker-start="url(#start)"/>
+<rect class="tag" x="1080.8" y="428" width="82.4" height="33" rx="5"/>
+<text class="lab" x="1122" y="440" text-anchor="middle">only for AI</text>
+<text class="lab" x="1122" y="455" text-anchor="middle">features</text>
+<path class="line dash" d="M1058 398 L1058 535" marker-end="url(#end)" marker-start="url(#start)"/>
+<path class="line" d="M898 392 C 922 392 922 420 922 460 L 922 769 L 879 769" marker-end="url(#end)"/>
+<rect class="tag" x="877.6" y="670" width="88.80000000000001" height="33" rx="5"/>
+<text class="lab" x="922" y="682" text-anchor="middle">server saves</text>
+<text class="lab" x="922" y="697" text-anchor="middle">results</text>
+<text class="key" x="30" y="848">Solid lines stay on your computer. Dashed purple lines can leave it. The dotted frame groups the optional AI helpers.</text>
+</svg>

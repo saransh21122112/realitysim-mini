@@ -13,7 +13,11 @@
 <p>RealitySim runs a model of a real system thousands of times with random variation, compares different plans,
 and shows one run in 3D. Everything in the solid boxes runs on your computer.</p>
 
-<h2>The big picture</h2>
+<h2>Architecture diagram</h2>
+<figure class="diagram"><a href="architecture.svg" title="Open the diagram full size"><img src="architecture.svg" alt="Architecture diagram: the browser talks to a local server, which uses a topic-neutral engine that loads topics through one shared contract; experiments are saved on disk, and voice and AI optionally use outside services."></a>
+<figcaption>Click the diagram to open it full size. The sections below explain each part.</figcaption></figure>
+
+<h2>Each layer in detail</h2>
 <div class="layer"><h3>1. Your screen (browser) <span>React + Three.js. It shows things and sends your commands. It never calculates results.</span></h3>
 <div class="grid">
 <div class="box"><h3>Command console</h3><p>Type or speak. Short commands are understood here, instantly.</p><small><code>frontend/src/lib/voice.js</code></small></div>
