@@ -143,6 +143,7 @@ class DemandScenario(Scenario):
         Intervention("supplier_delay", "Extra replenishment delay (days)", 0, 30, 4),
     )
     order = 5
+    preview = "curve"
     visuals = {'scenery': 'none', 'nodes': {'warehouse': {'shape': 'hall', 'color': '#3d8bff'}, 'supplier': {'shape': 'towers', 'color': '#a67cff'}, 'facility': {'shape': 'block', 'color': '#22c1b5'}, 'customer': {'shape': 'block', 'color': '#22c1b5'}}, 'movers': {'flow': {'shape': 'truck', 'color': '#ffd60a', 'idle': 'hide'}, 'shipment': {'shape': 'packet', 'color': '#ff5fd2', 'idle': 'hide'}}, 'props': [
         {'type': 'racks', 'label': 'Stock on shelves', 'gauge': 'Inventory', 'unit': 'box', 'at': 'WH', 'offset': [-3, 7], 'color': '#3d8bff'},
         {'type': 'line', 'label': 'Customers buying today', 'gauge': 'Demand', 'unit': 'shopper', 'at': 'MKT', 'offset': [-2, 7], 'color': '#ffd60a', 'shape': 'person'},

@@ -94,6 +94,7 @@ class WarehouseScenario(Scenario):
         Intervention("picker_shortage", "Share of pickers absent", 0, 0.9, 0.4),
     )
     order = 2
+    preview = "shelves"
     visuals = {'scenery': 'none', 'nodes': {'warehouse': {'shape': 'hall', 'color': '#3d8bff'}, 'supplier': {'shape': 'towers', 'color': '#a67cff'}, 'facility': {'shape': 'block', 'color': '#22c1b5'}, 'customer': {'shape': 'block', 'color': '#22c1b5'}}, 'movers': {'flow': {'shape': 'truck', 'color': '#ffd60a', 'idle': 'hide'}, 'shipment': {'shape': 'packet', 'color': '#ff5fd2', 'idle': 'hide'}}, 'props': [
         {'type': 'racks', 'label': 'Stock on shelves', 'gauge': 'Inventory', 'unit': 'box', 'at': 'WH', 'offset': [0, 7], 'color': '#3d8bff'},
         {'type': 'line', 'label': 'Orders waiting to be picked', 'gauge': 'Picking backlog', 'unit': 'parcel', 'at': 'PICK', 'offset': [1, 7], 'color': '#ff5fd2'},

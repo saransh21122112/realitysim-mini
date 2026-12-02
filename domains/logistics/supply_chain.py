@@ -91,6 +91,7 @@ class SupplyChainScenario(Scenario):
         Intervention("material_shortage", "Primary material shortage (share of capacity lost)", 0, 1, 0.6),
     )
     order = 3
+    preview = "network"
     visuals = {'scenery': 'none', 'nodes': {'warehouse': {'shape': 'hall', 'color': '#3d8bff'}, 'supplier': {'shape': 'towers', 'color': '#a67cff'}, 'facility': {'shape': 'block', 'color': '#22c1b5'}, 'customer': {'shape': 'block', 'color': '#22c1b5'}}, 'movers': {'flow': {'shape': 'truck', 'color': '#ffd60a', 'idle': 'hide'}, 'shipment': {'shape': 'packet', 'color': '#ff5fd2', 'idle': 'hide'}}, 'props': [
         {'type': 'racks', 'label': 'Distribution centre stock', 'gauge': 'Inventory', 'unit': 'box', 'at': 'PLANT', 'offset': [0, 8], 'color': '#3d8bff'},
     ]}

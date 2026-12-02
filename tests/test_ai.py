@@ -139,6 +139,8 @@ def test_design_review_approve_and_run(tmp_path, monkeypatch):
         before = len(client.get("/api/scenarios").json()["scenarios"])  # a draft is not runnable
         assert client.post(f"/api/ai/design/{job}/approve", json={"values": {"nope": 1}}).status_code == 422
         sid = client.post(f"/api/ai/design/{job}/approve", json={"values": {"arrival_rate": 2.5}}).json()["scenario_id"]
+        entry = client.get("/api/audit").json()[0]  # approval is a human decision, so it is on the record
+        assert entry["action"] == "model.approved" and entry["subject_id"] == sid and entry["detail"] == {"edited_inputs": ["arrival_rate"]}
         catalog = client.get("/api/scenarios").json()
         assert len(catalog["scenarios"]) == before + 1 and catalog["domains"]["ai"]
         mine = next(s for s in catalog["scenarios"] if s["id"] == sid)

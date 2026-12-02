@@ -66,8 +66,20 @@ export class World {
       const r = chamber.renderer.domElement.getBoundingClientRect();
       this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     });
+    // a click selects the object under the pointer; a drag (orbiting the camera) does not
+    let down = null;
+    const canvas = chamber.renderer.domElement;
+    canvas.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; });
+    canvas.addEventListener("click", (e) => {
+      if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+      this.hover();
+      this.onSelect?.(this.hoverId);
+    });
     chamber.tickers.add((dt, now) => this.tick(dt, now));
   }
+
+  /** Keeps a mover's label up while it is selected in the explorer or by clicking. */
+  select(id) { this.selectedId = id; }
 
   at(node, y = 0) { return new THREE.Vector3(node.x - HALF, y, HALF - node.y); }
 
@@ -246,6 +258,12 @@ export class World {
     this.tip = new CSS2DObject(tipElement);
     this.tip.visible = false;
     this.root.add(this.tip);
+    // a flat ring on the ground under the selected object; drawn over everything so it is never hidden by buildings
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.65, 40).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x38d4f0, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthTest: false }));
+    this.ring.renderOrder = 5;
+    this.ring.visible = false;
+    this.root.add(this.ring);
 
     if (!data.nodes.length && !data.has_visuals) {
       const note = this.addLabel(this.root, "This simulation records no visual replay. Run experiments to see its results.", 4);
@@ -457,19 +475,27 @@ export class World {
   }
 
   hover() {
+    const picked = this.selectedId;
+    const node = picked && this.nodes?.get(picked);
+    const at = picked && (this.agents.get(picked)?.position ?? (node && this.at(node, 0)));
+    if (this.ring) {
+      this.ring.visible = Boolean(at);
+      if (at) { this.ring.position.set(at.x, 0.12, at.z); this.ring.scale.setScalar(node ? 1.5 : 1); }
+    }
     this.raycaster.setFromCamera(this.pointer, this.chamber.camera);
     let id = null;
     for (const { mesh, ids } of this.pools.values()) {
       const hit = mesh.count ? this.raycaster.intersectObject(mesh, false)[0] : null;
       if (hit) { id = ids[hit.instanceId]; break; }
     }
-    const item = id && this.agents.get(id);
+    this.hoverId = id;
+    const item = (id ?? this.selectedId) && this.agents.get(id ?? this.selectedId);
     this.tip.visible = Boolean(item);
     this.route.visible = false;
     if (!item) return;
     const a = item.info;
-    this.tip.position.copy(item.position).add(new THREE.Vector3(0, 2.2, 0));
-    this.tip.element.textContent = [id, a.status, a.speed !== null ? `${a.speed.toFixed(0)} km/h` : null,
+    this.tip.position.copy(item.position).add(new THREE.Vector3(0, 3.4, 0));
+    this.tip.element.textContent = [a.id, a.status, a.speed !== null ? `${a.speed.toFixed(0)} km/h` : null,
       `Position x ${a.x.toFixed(1)}, y ${a.y.toFixed(1)}`, a.moving ? `Delay factor ${a.congestion.toFixed(2)}x` : null]
       .filter(Boolean).join("\n");
     if (a.road) {

@@ -61,6 +61,24 @@ export const linesSpec = (title, xTitle, yTitle, data) => ({
     hovermode: "x unified" },
 });
 
+/** Cost against success, one point per strategy with 95% intervals on both axes. The dashed line is the success limit. */
+export const tradeoffSpec = (xMetric, yMetric, series, minSuccess) => {
+  const kx = scaleOf(xMetric), ky = scaleOf(yMetric);
+  const bars = (summary, k) => ({ type: "data", symmetric: false, color: css("--muted"), thickness: 1.2,
+    array: [k * (summary.ci[1] - summary.mean)], arrayminus: [k * (summary.mean - summary.ci[0])] });
+  const xs = series.map((s) => kx * s.x.mean);
+  const pad = (Math.max(...xs) - Math.min(...xs)) * 0.15 || 1;
+  const limit = minSuccess == null ? [] : [{ type: "scatter", mode: "lines", x: [Math.min(...xs) - pad, Math.max(...xs) + pad],
+    y: [ky * minSuccess, ky * minSuccess], line: { dash: "dash", color: css("--muted"), width: 1 }, name: "Success limit", hoverinfo: "skip" }];
+  return {
+    data: [...limit, ...series.map((s) => ({ type: "scatter", mode: "markers", name: s.name, x: [kx * s.x.mean], y: [ky * s.y.mean],
+      marker: { color: s.color, size: 12 }, error_x: bars(s.x, kx), error_y: bars(s.y, ky) }))],
+    layout: layout(`Trade-off: ${yMetric.label} against ${xMetric.label}`, {
+      xaxis: { title: { text: `${xMetric.label}${unitOf(xMetric) ? ` (${unitOf(xMetric)})` : ""}` } },
+      yaxis: { title: { text: `${yMetric.label} (${unitOf(yMetric)})` }, rangemode: "tozero" } }),
+  };
+};
+
 export function diagnosticSpec(chart) {
   const data = [];
   chart.series.forEach((s, i) => {
