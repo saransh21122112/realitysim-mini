@@ -118,6 +118,7 @@ def create_user(body: NewUser, request: Request):
         if s.scalar(select(User).where(User.username == body.username)):
             raise HTTPException(409, "That username is taken")
         s.add(User(username=body.username, password_hash=svc.hash_password(body.password), role=body.role))
+    request.app.state.auth_enabled = True  # defence in depth: once any account exists, sign-in is on
     record(request.app.state.sessions, "user.created", body.username, f"Created account “{body.username}” as {body.role}", actor=who(request))
     return {"username": body.username, "role": body.role}
 

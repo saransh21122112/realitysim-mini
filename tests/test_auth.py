@@ -107,3 +107,12 @@ def test_sign_out_and_sockets_need_a_session(client):
         pass
     assert client.post("/api/auth/logout").status_code == 200
     assert client.get("/api/scenarios").status_code == 401
+
+
+def test_accounts_cannot_be_created_through_the_open_endpoint_before_setup(client):
+    body = {"username": "mallory", "password": PW, "role": "admin"}
+    assert client.post("/api/users", json=body).status_code == 403
+    assert client.get("/api/users").status_code == 403 and client.patch("/api/users/1", json={"role": "viewer"}).status_code == 403
+    assert client.get("/api/auth/me").json()["setup_needed"]  # nothing was created, so setup is still the only way in
+    setup_admin(client)
+    assert client.post("/api/users", json=body).status_code == 201

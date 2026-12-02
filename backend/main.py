@@ -62,6 +62,9 @@ def create_app(database_url: str | None = None, workers: int | None = None) -> F
         if path.startswith("/api/"):
             request.state.user = auth_service.user_for(request.app.state.sessions, request.cookies.get(auth_service.COOKIE)) \
                 if getattr(request.app.state, "sessions", None) else None
+            if not request.app.state.auth_enabled and path.startswith("/api/users"):
+                # while sign-in is off, the first account may only come from /api/auth/setup, never from the open endpoint
+                return JSONResponse({"detail": "Create the first account with setup before managing accounts"}, status_code=403)
             if request.app.state.auth_enabled and not path.startswith("/api/auth/"):
                 user = request.state.user
                 if not user:
