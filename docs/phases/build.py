@@ -93,7 +93,7 @@ PHASES = [
          files=["frontend/src/lib/branches.js", "frontend/tests-branches.test.js", "frontend/src/components/SettingsSheet.jsx", "frontend/src/shell.css"],
          checked=["Created three branches in the browser, one nested under another", "Node tests: 15 of 15 pass"],
          open_=["Light theme not checked", "The Compare screen itself is unchanged"]),
-    dict(slug="phase-6-live-trend", n="6", title="Live measures-over-time chart", pr="pending", date="2026-12-02",
+    dict(slug="phase-6-live-trend", n="6", title="Live measures-over-time chart", pr="#6", date="2026-12-02",
          summary="Some simulations have no moving objects to watch, only numbers that rise and fall. A live chart now draws every measure over simulated time, so those systems read as a curve instead of a flickering bar.",
          built=["A “Measures over time” chart in the Results panel: every measure the simulation reports, as a share of its maximum, against simulated time.",
                 "It fills in as the simulation plays, and rewinding or resetting trims the line instead of doubling it back.",
@@ -108,6 +108,18 @@ PHASES = [
          checked=["Outbreak played to day 180: the epidemic curve drew in full", "Node tests: 18 of 18 pass"],
          open_=["Only checked on Outbreak, not on the other domains or in light theme",
                 "Domain-specific 3D renderers beyond the existing layouts are still not started"]),
+    dict(slug="phase-7-experiment-why", n="7", title="Experiment Lab: why this many runs", pr="pending", date="2026-12-02",
+         summary="While an experiment runs, the panel now says in plain words why more runs were requested and where it is in the convergence check, instead of hiding that in a collapsed log.",
+         built=["A “Why this much?” line under the progress numbers, showing the adaptive controller's latest reason, for example which estimate is still too uncertain and how far the budget will expand.",
+                "A checkpoint line: which stage the run is at and how many runs per strategy remain before the next convergence check."],
+         why=["The experiment engine keeps adding runs until results are stable. Without the reason, a growing run count looks like the app is stuck or wasting time.",
+              "The reasons were already sent by the server, but were only visible inside a collapsed section."],
+         impact=["Presentation only: the panel reads decisions and progress that the experiment WebSocket already delivers. No new request, field or server change."],
+         new=[], changed=["results", "xws"],
+         files=["frontend/src/components/ResultsSheet.jsx", "frontend/src/shell.css"],
+         checked=["A live Delivery run showed the reason and moved from checkpoint 1 to checkpoint 2", "Node tests: 18 of 18 pass"],
+         open_=["Not a full Experiment Lab page: strategies, worker utilization and a convergence plot are still in the old panel layout",
+                "Domain-specific 3D renderers were reviewed and not changed: every topic already has its own layout"]),
 ]
 
 CSS = """

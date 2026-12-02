@@ -28,12 +28,15 @@ const cancel = (id) => api(`/api/experiments/${id}/cancel`, { method: "POST" }).
 
 function Running({ id, progress }) {
   const p = progress?.progress;
+  const latest = progress?.decisions?.at(-1);
   return <>
     <p>{progress ? <><Status value={progress.status} /> {progress.phase}</> : "Starting"}</p>
     <progress max={p?.max_runs ?? 1} value={p?.completed ?? 0} aria-label="Runs completed of budget" />
     {p && <Readout rows={[["Scenario runs", count(p.completed * (p.simulations_per_second / p.runs_per_second))],
       ["Per strategy", `${count(p.completed)} of ${count(p.max_runs)}`], ["Batch size", `${p.batch_size} on ${progress.workers} workers`],
       ["Speed", `${count(p.simulations_per_second)}/s`], ["To next check", seconds(p.eta_checkpoint_s)], ["If full budget", seconds(p.eta_budget_s)]]} />}
+    {p?.stage && <p className="muted small">Checkpoint {p.stage}: {count(p.completed)} of {count(p.checkpoint)} runs per strategy before the next convergence check.</p>}
+    {latest && <p className="why"><b>Why this much?</b> {latest.reason}</p>}
     <Button icon={IoStop} className="danger block" onClick={() => cancel(id)}>Cancel run</Button>
   </>;
 }
