@@ -1,6 +1,28 @@
 import { IoAlertCircle, IoArchiveOutline, IoStatsChart, IoStop, IoWarning } from "react-icons/io5";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, count, format, seconds } from "../lib/api.js";
-import { Button, Decision, Readout, Sheet, Status } from "./ui.jsx";
+import { color, linesSpec } from "../lib/charts.js";
+import { appendPoint } from "../lib/trend.js";
+import { Button, Chart, Decision, Readout, Sheet, Status } from "./ui.jsx";
+
+/** Each measure over simulated time as a share of its maximum. History restarts whenever the world is rebuilt. */
+function Trend({ sim, world }) {
+  const history = useRef({});
+  const [shown, setShown] = useState(0);
+  const key = world ? `${world.scenario_id}|${world.strategy}|${world.run}|${world.changes?.length ?? 0}` : "";
+  useEffect(() => { history.current = {}; setShown((n) => n + 1); }, [key]);
+  if (sim && world) appendPoint(history.current, sim.t, sim.gauges, world.duration / 150);
+  useEffect(() => { const timer = setInterval(() => setShown((n) => n + 1), 700); return () => clearInterval(timer); }, []);
+  const spec = useMemo(() => {
+    const lines = Object.entries(history.current).filter(([, l]) => l.x.length > 1);
+    if (!lines.length) return null;
+    const out = linesSpec("", world.time_unit, "% of maximum", lines.map(([name, l], i) =>
+      ({ x: [...l.x], y: [...l.y], mode: "lines", name, line: { color: color(i), width: 2 } })));
+    out.layout.height = 220; out.layout.margin = { l: 44, r: 8, t: 8, b: 70 }; out.layout.title = undefined;
+    return out;
+  }, [shown, world]);
+  return spec ? <><h3>Measures over time</h3><Chart spec={spec} /></> : null;
+}
 
 const cancel = (id) => api(`/api/experiments/${id}/cancel`, { method: "POST" }).catch(() => {});
 
@@ -16,7 +38,7 @@ function Running({ id, progress }) {
   </>;
 }
 
-export default function ResultsSheet({ open, onClose, sim, watching, progress, finished, onOpen, onHistory }) {
+export default function ResultsSheet({ open, onClose, sim, world, watching, progress, finished, onOpen, onHistory }) {
   const e = finished;
   const decisions = watching ? progress?.decisions ?? [] : e?.results?.decisions ?? [];
   return (
@@ -41,6 +63,7 @@ export default function ResultsSheet({ open, onClose, sim, watching, progress, f
       </ul>
       {sim?.gauges.length > 0 && <><h3>Measures</h3>{sim.gauges.map((g) => <label className="gauge" key={g.label}>
         <span>{g.label}</span><b>{count(Math.round(g.value))}</b><progress max={g.max} value={g.value} /></label>)}</>}
+      <Trend sim={sim} world={world} />
       <details><summary>Event log</summary><ul className="list">{[...(sim?.events ?? [])].reverse().map((x, i) =>
         <li key={`${x.t}${x.text}${i}`} className={x.level}><time>{x.t.toFixed(1)}</time>{x.text}</li>)}</ul></details>
       <details open={Boolean(watching) || undefined}><summary>How the number of runs was decided</summary>

@@ -518,7 +518,7 @@ export default function App() {
           onIntervene={(type, value) => link.send({ cmd: "intervene", type, value })}
           whatIf={{ branches, active, comparing, onBranch: branch, onCompare: compare, onOpenBranch: (i) => openBranch(i),
             onRemoveBranch: removeBranch }} />
-        <ResultsSheet open={sheets.results || docked} onClose={() => openSheet("results", false)} sim={sim} watching={watching}
+        <ResultsSheet open={sheets.results || docked} onClose={() => openSheet("results", false)} sim={sim} world={world} watching={watching}
           progress={progress} finished={finished} onOpen={(id) => setView({ type: "detail", id })}
           onHistory={() => setView({ type: "history" })} />
         <Dock chat={<ChatPanel messages={messages} thinking={thinking} pending={pending} catalog={catalog} scenario={scenario}
