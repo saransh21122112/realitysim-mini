@@ -27,7 +27,7 @@ function History({ catalog, onShow, onError }) {
   </>;
 }
 
-function Detail({ catalog, id, onReplay, onError }) {
+export function Detail({ catalog, id, onReplay, onError }) {
   const [experiment, setExperiment] = useState(null);
   useEffect(() => { api(`/api/experiments/${encodeURIComponent(id)}`).then(setExperiment, (e) => onError(errorText(e))); }, [id]);
   if (!experiment) return <p className="muted">Loading</p>;

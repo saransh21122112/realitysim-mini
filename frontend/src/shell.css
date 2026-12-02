@@ -115,3 +115,8 @@
 .explorer .tree button small { color: var(--muted); font-weight: 400; font-size: .72rem; }
 .explorer .tree button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); } .explorer .tree button[aria-pressed="true"] small { color: inherit; }
 @media (min-width: 1100px) { #settings .segmented button { padding: .3rem .3rem; font-size: .8rem; } #settings .sheet-body { overflow-x: hidden; } }
+
+/* the analysis components were written for the overlay; keep their headings readable on a page */
+.decisions h2 { text-transform: none; letter-spacing: -.01em; font-size: 1.3rem; color: var(--text); margin-top: 32px; }
+.decisions h2.first { margin-top: 24px; font-size: 1.6rem; }
+.decisions .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }

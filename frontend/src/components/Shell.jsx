@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { IoAlbumsOutline, IoArchiveOutline, IoCubeOutline, IoFlaskOutline, IoHomeOutline, IoSparkles } from "react-icons/io5";
+import { IoAlbumsOutline, IoArchiveOutline, IoCubeOutline, IoFlaskOutline, IoHomeOutline, IoSparkles, IoStatsChartOutline } from "react-icons/io5";
 import { api, count, errorText } from "../lib/api.js";
 import { Button, Readout, Status } from "./ui.jsx";
+import { Detail } from "./Observatory.jsx";
 import { Running } from "./ResultsSheet.jsx";
 
 const NAV = [["home", "Home", IoHomeOutline], ["library", "Simulation Library", IoAlbumsOutline],
-  ["workbench", "Workbench", IoCubeOutline], ["lab", "Experiment Lab", IoFlaskOutline], ["saved", "Saved runs", IoArchiveOutline], ["studio", "Model Studio", IoSparkles]];
+  ["workbench", "Workbench", IoCubeOutline], ["lab", "Experiment Lab", IoFlaskOutline], ["decisions", "Decision Intelligence", IoStatsChartOutline], ["saved", "Saved runs", IoArchiveOutline], ["studio", "Model Studio", IoSparkles]];
 
 export function NavRail({ page, onPage, online }) {
   return (
@@ -98,6 +99,24 @@ export function Lab({ scenario, config, watching, progress, finished, running, o
         <p className={`winner${finished.best?.acceptable === false ? " none" : ""}`}>
           <span>{finished.best?.acceptable === false ? "No qualifying strategy" : "Cheapest strategy within your limits"}</span><b>{finished.best?.name ?? "–"}</b></p>
         <Button className="primary" onClick={() => onOpen(finished.id)}>Open full analysis</Button></>}
+    </main>
+  );
+}
+
+/** The full analysis of one saved experiment as a page: outcome, ranking, trade-offs, intervals, assumptions. */
+export function Decisions({ catalog, preferred, onReplay, onError }) {
+  const [list, setList] = useState(null);
+  const [id, setId] = useState(preferred ?? null);
+  useEffect(() => { api("/api/experiments?limit=50").then((rows) => { setList(rows); setId((cur) => cur ?? rows[0]?.id ?? null); }, (e) => onError(errorText(e))); }, []);
+  return (
+    <main className="page decisions">
+      <h1>Decision Intelligence</h1>
+      <p className="muted">Pick a saved experiment to see which strategy meets your limits, how confident the estimate is, and what the model leaves out.</p>
+      {!list ? <p className="muted">Loading</p> : list.length === 0 ? <p className="muted">No saved experiments yet. Run one from the Experiment Lab.</p> : <>
+        <label className="inline">Experiment
+          <select className="auto" aria-label="Saved experiment" value={id ?? ""} onChange={(e) => setId(e.target.value)}>
+            {list.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
+        {id && <Detail key={id} catalog={catalog} id={id} onReplay={onReplay} onError={onError} />}</>}
     </main>
   );
 }
