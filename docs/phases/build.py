@@ -1,0 +1,184 @@
+"""Builds docs/phases/*.html from the PHASES list below.
+
+Run:  python3 docs/phases/build.py
+Adding a phase = append one dict to PHASES (and any new node to NODES), then re-run. Open index.html.
+"""
+from html import escape
+from pathlib import Path
+
+OUT = Path(__file__).parent
+
+# id: (label, file, column, row). Columns are 0-5, rows are 0-3: browser UI, live scene and libraries, network, backend.
+NODES = {
+    "navrail": ("Nav rail", "Shell.jsx", 0, 0), "home": ("Home", "Shell.jsx", 1, 0), "library": ("Library", "Shell.jsx", 2, 0),
+    "workbench": ("Workbench", "docked panels · App.jsx", 3, 0), "results": ("Results report", "Results.jsx", 4, 0),
+    "studio": ("Model Studio", "DesignStudio.jsx", 5, 0),
+    "chamber": ("Chamber + World", "Three.js, mounted once", 0, 1), "live": ("LiveLink", "live.js", 1, 1),
+    "charts": ("Charts", "charts.js", 2, 1), "report": ("Decision brief", "report.js", 3, 1),
+    "api": ("API client", "api.js", 4, 1), "progress": ("Progress", "useProgress.js", 5, 1),
+    "ws": ("WebSocket /ws/live", "live frames", 1, 2), "rest": ("REST /api", "scenarios, experiments, ai", 4, 2),
+    "xws": ("WebSocket /ws/experiments", "progress", 5, 2),
+    "engine": ("Simulation engine", "unchanged", 1, 3), "runner": ("Experiment runner", "Monte Carlo workers", 4, 3),
+    "domains": ("Domains", "logistics · health · service desk", 2, 3),
+}
+EDGES = [("navrail", "home"), ("home", "api"), ("library", "api"), ("workbench", "chamber"), ("workbench", "live"),
+         ("results", "charts"), ("results", "report"), ("results", "api"), ("studio", "api"), ("live", "ws"), ("api", "rest"),
+         ("progress", "xws"), ("ws", "engine"), ("rest", "runner"), ("runner", "engine"), ("domains", "engine")]
+
+PHASES = [
+    dict(slug="phase-1-app-shell", n="1", title="App shell, Home, Library and docked Workbench", pr="#1", date="2026-12-02",
+         summary="RealitySim stops looking like a demo and starts looking like a product: a persistent navigation rail, a real home page, a simulation library and a three-panel workbench around the 3D world.",
+         built=["A left navigation rail: Home, Simulation Library, Workbench, Saved runs, Model Studio, with a Local instance status.",
+                "Home: “What would you like to simulate today?”, Create with AI, recent experiments and topic cards from real API data.",
+                "Library: simulations grouped by domain, searchable, tagged Implemented, AI-designed or Toy model.",
+                "Docked Workbench on screens 1100px and wider: settings on the left, results on the right, command bar and timeline under the 3D world.",
+                "Bug fix: a run where no strategy qualifies now says “No qualifying strategy” instead of “Winner”."],
+         why=["The old interface was a full-screen 3D scene with floating panels. It showed what was happening but gave no place to start, choose or continue work.",
+              "A decision tool needs a stable frame: where am I, what can I open next, what is my live state."],
+         impact=["New shell layer on top of the app: the nav rail picks a page, and the Workbench is the only page that shows the 3D scene.",
+                 "The Chamber, World and LiveLink are still created once at the root, so switching pages never restarts the simulation or drops the WebSocket.",
+                 "No backend change. Home and Library read the existing /api/scenarios and /api/experiments."],
+         new=["navrail", "home", "library"], changed=["workbench"],
+         files=["frontend/src/components/Shell.jsx", "frontend/src/shell.css", "frontend/src/App.jsx", "frontend/src/components/ResultsSheet.jsx"],
+         checked=["All nine simulations load and play, pause and step", "Dark and light themes", "Run experiments, AI confirm flow, 820px layout"],
+         open_=["Settings is still the old form, not an entity tree with an inspector"]),
+    dict(slug="phase-2-decision-brief", n="2", title="Exportable decision brief", pr="#3", date="2026-12-02",
+         summary="A finished experiment can now be handed to someone else as a plain document that states the outcome, the evidence and the limits.",
+         built=["“Export decision brief” on the results screen downloads a Markdown file.",
+                "It contains the executive outcome, strategy ranking, comparison table with 95% intervals, run count, and assumptions.",
+                "A run with no qualifying strategy is written as “No qualifying strategy”, never as a recommendation.",
+                "A notice that figures are simulated estimates, not verified real-world outcomes.",
+                "Three node tests cover the generator."],
+         why=["Decisions are made in meetings, not in the app. A result that cannot leave the screen cannot support a decision.",
+              "Keeping the report generator a pure function makes the safety rule (never name an unqualified winner) testable."],
+         impact=["One new pure module, report.js, between the Results screen and the API client. It reads data already loaded.",
+                 "No new endpoint and no backend change."],
+         new=["report"], changed=["results"],
+         files=["frontend/src/lib/report.js", "frontend/tests-report.test.js", "frontend/src/components/Results.jsx"],
+         checked=["Export produced the right brief for a real saved run", "Node tests: 13 of 13 pass"], open_=["Markdown only: no PDF or print layout"]),
+    dict(slug="phase-3-model-studio-flow", n="3", title="Staged Model Studio", pr="#2", date="2026-12-02",
+         summary="Creating an AI-designed model is now a visible four-stage process, and the review step separates what is sourced from what is guessed.",
+         built=["A stage bar: Describe the system, Research and construct, Validate the model, Review and approve.",
+                "The stage follows the real job state, not a fake animation.",
+                "Review inputs are split into Source-backed (cited, not verified), AI-estimated and Specified by you.",
+                "A clear note that nothing runs until you approve; approval behaviour is unchanged."],
+         why=["Users need to trust a model before they decide with it. Showing where each number came from is the main trust signal.",
+              "Human approval stays the gate between a draft and a running model."],
+         impact=["Presentation change inside Model Studio only. Same endpoints, same approval call."],
+         new=[], changed=["studio"],
+         files=["frontend/src/components/DesignStudio.jsx", "frontend/src/shell.css"],
+         checked=["The stage bar renders with stage 1 active"],
+         open_=["The grouped review table was not checked, because that needs a real AI design run"]),
+    dict(slug="phase-4-tradeoff-chart", n="4", title="Cost and success trade-off chart", pr="this PR", date="2026-12-02",
+         summary="One picture answers the core question of a decision: what does each strategy cost, and does it meet the success target?",
+         built=["A scatter chart on the results screen: one point per strategy, with 95% intervals on both axes.",
+                "A dashed line at your success limit, so qualifying strategies are visibly above it.",
+                "Only appears when the scenario has both a cost and a success metric."],
+         why=["The comparison table has the numbers but makes the trade-off hard to see. The best strategy is rarely best on everything."],
+         impact=["One new chart builder in charts.js, drawn by the existing Chart component. No new dependency and no backend change."],
+         new=[], changed=["charts", "results"],
+         files=["frontend/src/lib/charts.js", "frontend/src/components/Results.jsx"],
+         checked=["Rendered on a real saved Delivery run in dark theme"], open_=["Light theme and an automated test (the chart module imports Plotly)"]),
+]
+
+CSS = """
+:root{--bg:#0b0f17;--panel:#131923;--line:#283142;--text:#e8edf5;--muted:#9aa7bb;--cyan:#38d4f0;--violet:#a78bfa;--good:#4ade94;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif}
+a{color:var(--cyan)}main{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{letter-spacing:.18em;text-transform:uppercase;font-size:.72rem;color:var(--muted)}
+h1{font-size:2.2rem;line-height:1.15;margin:.3rem 0 .6rem;letter-spacing:-.02em}h2{font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:48px 0 12px}
+.lede{font-size:1.15rem;color:#c9d3e3;max-width:760px}.meta{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.pill{border:1px solid var(--line);border-radius:999px;padding:2px 12px;font-size:.8rem;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px 22px}.card h3{margin:0 0 8px;font-size:1rem}
+ul{margin:0;padding-left:1.1rem}li{margin:6px 0}.card.link{display:block;text-decoration:none;color:inherit}.card.link:hover{border-color:var(--cyan)}
+.card .n{color:var(--cyan);font-weight:700;font-size:.8rem;letter-spacing:.12em}
+.diagram{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}.diagram svg{width:100%;min-width:760px;height:auto;display:block}
+.legend{display:flex;gap:20px;flex-wrap:wrap;margin:12px 4px 0;font-size:.85rem;color:var(--muted)}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+code{background:#0b0f17;border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:.85em}nav.top{margin-bottom:32px;font-size:.9rem}
+.lane{fill:#10151f;stroke:#1d2636}.lanelabel{fill:#5f6d84;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+.box{fill:#161d2a;stroke:#2a3447;stroke-width:1}.box.dim{opacity:.55}.box.new{fill:#0f2a33;stroke:#38d4f0;stroke-width:1.6}.box.changed{fill:#211c3a;stroke:#a78bfa;stroke-width:1.6}
+.t1{fill:#e8edf5;font-size:13px;font-weight:600}.t2{fill:#8793a8;font-size:10.5px}.dim .t1,.dim .t2{fill:#6b778c}
+.edge{fill:none;stroke:#3a465c;stroke-width:1.3}.edge.hot{stroke:#38d4f0;stroke-width:1.8}
+"""
+
+LANES = ["Browser interface", "Live scene and libraries", "Network", "Server"]
+W, H, BW, BH = 960, 520, 140, 52
+
+
+def pos(i):
+    _, _, col, row = NODES[i]
+    return 20 + col * 155, 36 + row * 122
+
+
+def diagram(new=(), changed=()):
+    hot = set(new) | set(changed)
+    parts = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="Architecture diagram"><defs>'
+             '<marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">'
+             '<path d="M0 0L8 4L0 8z" fill="#3a465c"/></marker><marker id="h" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">'
+             '<path d="M0 0L8 4L0 8z" fill="#38d4f0"/></marker></defs>']
+    for r, name in enumerate(LANES):
+        parts.append(f'<rect class="lane" x="8" y="{20 + r * 122}" width="{W - 16}" height="104" rx="8"/>'
+                     f'<text class="lanelabel" x="18" y="{34 + r * 122}">{name}</text>')
+    for a, b in EDGES:
+        (x1, y1), (x2, y2) = pos(a), pos(b)
+        x1 += BW / 2; x2 += BW / 2
+        down = y2 >= y1
+        y1 += BH if down else 0; y2 += 0 if down else BH
+        mid = (y1 + y2) / 2
+        cls = "edge hot" if a in hot or b in hot else "edge"
+        parts.append(f'<path class="{cls}" d="M{x1} {y1} C{x1} {mid} {x2} {mid} {x2} {y2}" marker-end="url(#{"h" if "hot" in cls else "a"})"/>')
+    for i, (label, sub, _, _) in NODES.items():
+        x, y = pos(i)
+        cls = "new" if i in new else "changed" if i in changed else "dim" if hot else ""
+        parts.append(f'<g class="box {cls}"><rect class="box {cls}" x="{x}" y="{y}" width="{BW}" height="{BH}" rx="6"/>'
+                     f'<text class="t1" x="{x + 10}" y="{y + 22}">{escape(label)}</text><text class="t2" x="{x + 10}" y="{y + 39}">{escape(sub)}</text></g>')
+    return "".join(parts) + "</svg>"
+
+
+LEGEND = ('<div class="legend"><span><i style="background:#38d4f0"></i>New in this phase</span>'
+          '<span><i style="background:#a78bfa"></i>Changed</span><span><i style="background:#2a3447"></i>Unchanged</span></div>')
+
+
+def page(title, body):
+    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>{escape(title)}</title><link rel="stylesheet" href="phases.css"></head><body><main>{body}</main></body></html>')
+
+
+def items(xs):
+    return "<ul>" + "".join(f"<li>{escape(x)}</li>" for x in xs) + "</ul>"
+
+
+def phase_page(p):
+    files = "".join(f"<li><code>{escape(f)}</code></li>" for f in p["files"])
+    return page(f'Phase {p["n"]}: {p["title"]}', f'''
+<nav class="top"><a href="index.html">← All phases</a></nav>
+<div class="eyebrow">RealitySim · Phase {p["n"]}</div><h1>{escape(p["title"])}</h1><p class="lede">{escape(p["summary"])}</p>
+<div class="meta"><span class="pill">PR {escape(p["pr"])}</span><span class="pill">{p["date"]}</span></div>
+<h2>Architecture impact</h2>
+<div class="diagram">{diagram(p["new"], p["changed"])}</div>{LEGEND}
+<div class="card" style="margin-top:16px">{items(p["impact"])}</div>
+<div class="grid" style="margin-top:8px"><div><h2>What was built</h2><div class="card">{items(p["built"])}</div></div>
+<div><h2>Why it was built</h2><div class="card">{items(p["why"])}</div></div></div>
+<div class="grid"><div><h2>Verified</h2><div class="card">{items(p["checked"])}</div></div>
+<div><h2>Not done or not verified</h2><div class="card">{items(p["open_"])}</div></div></div>
+<h2>Files</h2><div class="card"><ul>{files}</ul></div>''')
+
+
+def index_page():
+    cards = "".join(f'<a class="card link" href="{p["slug"]}.html"><div class="n">PHASE {p["n"]}</div><h3>{escape(p["title"])}</h3>'
+                    f'<p style="color:var(--muted);margin:0">{escape(p["summary"])}</p></a>' for p in PHASES)
+    return page("RealitySim phases", f'''
+<div class="eyebrow">RealitySim · Build log</div><h1>How RealitySim was built, phase by phase</h1>
+<p class="lede">Each phase records what was built, why, and how the architecture changed. The diagram below is the current system; open a phase to see what that phase touched.</p>
+<h2>Current architecture</h2><div class="diagram">{diagram()}</div>
+<div class="legend"><span>Every phase page lights up what it added or changed.</span></div>
+<h2>Phases</h2><div class="grid">{cards}</div>
+<h2>Keeping this up to date</h2><div class="card"><p style="margin:0">Add one entry to <code>PHASES</code> in <code>docs/phases/build.py</code> for every phase, then run <code>python3 docs/phases/build.py</code>.</p></div>''')
+
+
+(OUT / "phases.css").write_text(CSS.strip() + "\n")
+(OUT / "index.html").write_text(index_page())
+for p in PHASES:
+    (OUT / f'{p["slug"]}.html').write_text(phase_page(p))
+print("wrote", 2 + len(PHASES), "files")
