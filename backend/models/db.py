@@ -30,6 +30,18 @@ class Experiment(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class AuditEvent(Base):
+    """Append-only history of decisions people made through the app. There are no accounts yet, so every actor is the local instance."""
+    __tablename__ = "audit_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    actor: Mapped[str] = mapped_column(String(60), default="local instance")
+    action: Mapped[str] = mapped_column(String(40), index=True)
+    subject_id: Mapped[str] = mapped_column(String(80))
+    summary: Mapped[str] = mapped_column(String(300))
+    detail: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
 def make_session_factory(url: str | None = None):
     url = url or os.environ.get("DATABASE_URL") or \
         f"sqlite:///{Path(__file__).resolve().parents[2] / 'data' / 'realitysim.db'}"
