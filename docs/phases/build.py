@@ -176,7 +176,7 @@ PHASES = [
          files=["frontend/src/three/world.js"],
          checked=["Ring around a selected warehouse", "Ring at a moving vehicle's position, following it as the simulation plays", "Node tests: 20 of 20 pass"],
          open_=["The vehicle label covering its ring was fixed in phase 12", "Checked on Delivery in dark theme; light theme and other domains were checked in phase 12"]),
-    dict(slug="phase-12-gaps-closed", n="12", title="Closing the gaps: checks, convergence, readable labels", pr="pending", date="2026-12-02",
+    dict(slug="phase-12-gaps-closed", n="12", title="Closing the gaps: checks, convergence, readable labels", pr="#12", date="2026-12-02",
          summary="A pass over everything the earlier phases left open: the checks that were skipped, one real bug, and the convergence data the Experiment Lab was missing.",
          built=["Experiment Lab: an “Estimates so far” table (every monitored measure per strategy at the latest checkpoint) and a Convergence chart showing how each strategy's success estimate settles from checkpoint to checkpoint.",
                 "The browser now keeps the run's final progress message, which carries the last checkpoints, so the Lab still shows them after the run ends.",
@@ -190,6 +190,18 @@ PHASES = [
          checked=["A Delivery run showed checkpoints at 1,000 and 10,000 runs, an estimates table and a flat convergence chart", "Click-to-select on 4 of 4 moving vehicles; drag did not select", "Node tests: 20 of 20 pass"],
          open_=["Worker utilization: the server reports the worker count only", "Sensitivity analysis: the model does not compute one", "Places cannot be selected by clicking in 3D, only from the explorer",
                 "Delivery shows no “Measures over time” chart because it reports no gauges"]),
+    dict(slug="phase-13-library-previews", n="13", title="Library previews and honest tags", pr="pending", date="2026-12-02",
+         summary="Each simulation card in the library now shows a small schematic of its 3D world and says plainly whether it is implemented, a sample, or AI-designed.",
+         built=["A schematic per topic: a street grid with a route for delivery, shelving for the warehouse, a supplier network, depot spokes for the fleet, a forecast curve for demand, a queue for support, and an outbreak curve.",
+                "AI-designed models get a neutral spark glyph, because their world is built from their own recipe.",
+                "Tags: Implemented, Sample (the support desk domain), Sample · toy model (the outbreak), AI-designed."],
+         why=["The brief asks for domain-specific imagery and a clear split between implemented and sample domains.",
+              "A card that only shows text gives no sense of what each simulation looks like."],
+         impact=["Presentation only, inside the Library page. The schematics are drawn shapes with no data, so they cannot imply results. No request, no server change."],
+         new=[], changed=["library"],
+         files=["frontend/src/components/Shell.jsx", "frontend/src/shell.css"],
+         checked=["All nine library cards show a glyph and the right tag", "Light theme", "Node tests: 20 of 20 pass"],
+         open_=["Schematics are static drawings, not live thumbnails of the 3D scene", "No future-domain cards: there is no roadmap data to show, and inventing one would be misleading", "Dark theme not re-checked after the glyphs were added"]),
 ]
 
 CSS = """

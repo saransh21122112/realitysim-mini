@@ -120,3 +120,8 @@
 .decisions h2 { text-transform: none; letter-spacing: -.01em; font-size: 1.3rem; color: var(--text); margin-top: 32px; }
 .decisions h2.first { margin-top: 24px; font-size: 1.6rem; }
 .decisions .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+
+/* library previews: schematic of each topic's world, tinted by the accent */
+.glyph { width: 100%; height: 64px; color: var(--muted); margin-bottom: 6px; padding: 6px; background: var(--page); border-radius: 6px; border: 1px solid var(--line); }
+.glyph .hot { stroke: var(--accent); stroke-width: 2; } .glyph .dot { fill: var(--accent); stroke: var(--accent); }
+.card:hover .glyph { color: var(--text); }
