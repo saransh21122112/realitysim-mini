@@ -50,6 +50,7 @@ export default function App() {
   const [tab, setTab] = useState("setup");
   const [page, setPage] = useState("home");
   const [selected, setSelected] = useState(null);
+  const [lastInterim, setLastInterim] = useState(null); // checkpoint estimates of the latest run, kept after it finishes
   // wide screens dock the settings and results panels permanently; narrow ones keep the slide-in drawers
   const [docked, setDocked] = useState(() => matchMedia("(min-width: 1100px)").matches);
   useEffect(() => { const m = matchMedia("(min-width: 1100px)"); const f = () => setDocked(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
@@ -177,6 +178,7 @@ export default function App() {
 
   const onDone = useCallback((experiment) => { setWatching(null); setFinished(experiment); setComputing("Idle"); }, []);
   const progress = useProgress(watching, onDone);
+  useEffect(() => { if (progress?.interim?.length) setLastInterim({ scenario: config.scenario_id, interim: progress.interim }); }, [progress]);
   const ready = catalog && config;
   // on narrow screens only one drawer fits
   const openSheet = (name, open) => setSheets((old) => {
@@ -509,7 +511,8 @@ export default function App() {
       {entered && ready && page === "library" && !view && !studio && <Library catalog={catalog} onPick={pick} />}
       {entered && ready && page === "decisions" && !view && !studio && <Decisions catalog={catalog} preferred={finished?.id} onReplay={replay} onError={setToast} />}
       {entered && ready && page === "lab" && !view && !studio && catalog.byId[config.scenario_id] && <Lab scenario={catalog.byId[config.scenario_id]}
-        config={config} watching={watching} progress={progress} finished={finished} running={Boolean(watching) || comparing}
+        config={config} watching={watching} progress={progress} finished={finished}
+        interim={progress?.interim?.length ? progress.interim : lastInterim?.scenario === config.scenario_id ? lastInterim.interim : null} running={Boolean(watching) || comparing}
         onRun={runExperiments} onOpen={(id) => setView({ type: "detail", id })} />}
 
       {entered && ready && page === "workbench" && <>
