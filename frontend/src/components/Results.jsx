@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { IoCubeOutline, IoDownloadOutline, IoTrophyOutline } from "react-icons/io5";
 import { count, format, seconds } from "../lib/api.js";
-import { color, diagnosticSpec, histogramSpec, intervalSpec } from "../lib/charts.js";
+import { color, diagnosticSpec, histogramSpec, intervalSpec, tradeoffSpec } from "../lib/charts.js";
 import { reportMarkdown } from "../lib/report.js";
 import SourceList from "./Sources.jsx";
 import { Button, Chart, Decision, Stat, Status, Table } from "./ui.jsx";
@@ -33,6 +33,14 @@ export default function Results({ scenario, experiment, onReplay }) {
     return histogramSpec(metric(distribution), r.ranking.map(({ id }) => ({ name: nameOf(id),
       color: color(order.indexOf(id)), summary: r.summaries[id][distribution] })));
   }, [experiment, distribution]);
+
+  const tradeoff = useMemo(() => {
+    const cost = byRole("objective"), success = metric("success");
+    if (!r?.summaries || !cost || !success) return null;
+    const order = Object.keys(r.strategies);
+    return tradeoffSpec(cost, success, r.ranking.map(({ id }) => ({ name: nameOf(id), color: color(order.indexOf(id)),
+      x: r.summaries[id][cost.key], y: r.summaries[id][success.key] })), r.limits?.min_success);
+  }, [experiment]);
 
   const header = <>
     <h2 className="first">{experiment.name}</h2>
@@ -99,6 +107,9 @@ export default function Results({ scenario, experiment, onReplay }) {
     <h2>Strategy comparison</h2>
     <p className="muted">Every strategy faced the same simulated conditions in each run. Qualifying strategies come first, cheapest first; the highlight marks the best mean on key metrics.</p>
     <Table head={["Metric", ...ids.map((id, i) => `${i + 1}. ${nameOf(id)}`)]} rows={rows} />
+    {tradeoff && <><h2>Cost and success trade-off</h2>
+      <p className="muted">Each point is one strategy with its 95% intervals. Strategies above the dashed line meet the success limit; further left is cheaper.</p>
+      <Chart spec={tradeoff} /></>}
     <h2>Probability distributions</h2>
     <label className="inline">Metric
       <select className="auto" aria-label="Distribution metric" value={distribution} onChange={(e) => setDistribution(e.target.value)}>
