@@ -183,6 +183,7 @@ class RoutingScenario(Scenario):
     )
     km_per_unit = network.ROAD_FACTOR
     order = 1
+    preview = "grid"
     visuals = {'scenery': 'city', 'nodes': {'warehouse': {'shape': 'hall', 'color': '#3d8bff'}, 'customer': {'shape': 'beacon', 'color': '#e6eefc'}}, 'movers': {'vehicle': {'shape': 'truck', 'color': '#ffd60a', 'idle': 'stay'}}}
     constraints = ('budget', 'target_ontime', 'deadline_hours', 'max_shift_hours')
     example = 'delivery network with 20 vehicles, 5 warehouses and 500 orders with traffic congestion'

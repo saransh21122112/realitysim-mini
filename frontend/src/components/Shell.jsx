@@ -25,19 +25,20 @@ export function NavRail({ page, onPage, online }) {
 
 /** A small schematic of what each topic's 3D world shows. Drawn from shapes only, so it never implies any data. */
 const GLYPHS = {
-  "logistics.routing": <><path d="M8 48h104M8 30h104M8 12h104M24 6v48M60 6v48M96 6v48" /><path className="hot" d="M24 48V30h36V12h36" /><circle className="dot" cx="96" cy="12" r="3.5" /></>,
-  "logistics.warehouse": <><path d="M10 14h100M10 30h100M10 46h100" /><path d="M24 14v32M44 14v32M64 14v32M84 14v32M104 14v32" /><rect className="dot" x="46" y="18" width="14" height="9" /><rect className="dot" x="86" y="34" width="14" height="9" /></>,
-  "logistics.supply_chain": <><circle className="dot" cx="14" cy="14" r="5" /><circle className="dot" cx="14" cy="46" r="5" /><circle cx="52" cy="30" r="6" /><circle cx="90" cy="16" r="5" /><circle cx="90" cy="44" r="5" /><circle className="dot" cx="110" cy="30" r="4" /><path d="M19 15l28 13M19 45l28-13M58 28l27-11M58 32l27 11M95 17l11 10M95 43l11-10" /></>,
-  "logistics.fleet": <><circle cx="60" cy="30" r="7" className="dot" />{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i * Math.PI) / 4; return <g key={i}><path d={`M${60 + 9 * Math.cos(a)} ${30 + 9 * Math.sin(a)}L${60 + 24 * Math.cos(a)} ${30 + 24 * Math.sin(a)}`} /><circle cx={60 + 28 * Math.cos(a)} cy={30 + 28 * Math.sin(a)} r="3" /></g>; })}</>,
-  "logistics.demand": <><path d="M8 50h104M8 10v40" /><path className="hot" d="M10 40C28 34 36 20 54 24S84 40 108 18" /><path d="M10 46C30 42 40 28 56 30S88 44 108 26M10 34C28 26 34 12 52 18S84 32 108 10" opacity=".5" /></>,
-  "service_desk.support_queue": <><rect x="8" y="22" width="22" height="16" className="dot" />{[44, 58, 72, 86, 100].map((x) => <circle key={x} cx={x} cy="30" r="5" />)}<path d="M32 30h8" className="hot" /></>,
-  "public_health.outbreak": <><path d="M8 50h104M8 10v40" /><path className="hot" d="M10 48C30 46 40 12 58 12S86 46 108 48" /><path d="M10 12C40 12 70 24 108 44" opacity=".5" /></>,
+  grid: <><path d="M8 48h104M8 30h104M8 12h104M24 6v48M60 6v48M96 6v48" /><path className="hot" d="M24 48V30h36V12h36" /><circle className="dot" cx="96" cy="12" r="3.5" /></>,
+  shelves: <><path d="M10 14h100M10 30h100M10 46h100" /><path d="M24 14v32M44 14v32M64 14v32M84 14v32M104 14v32" /><rect className="dot" x="46" y="18" width="14" height="9" /><rect className="dot" x="86" y="34" width="14" height="9" /></>,
+  network: <><circle className="dot" cx="14" cy="14" r="5" /><circle className="dot" cx="14" cy="46" r="5" /><circle cx="52" cy="30" r="6" /><circle cx="90" cy="16" r="5" /><circle cx="90" cy="44" r="5" /><circle className="dot" cx="110" cy="30" r="4" /><path d="M19 15l28 13M19 45l28-13M58 28l27-11M58 32l27 11M95 17l11 10M95 43l11-10" /></>,
+  hub: <><circle cx="60" cy="30" r="7" className="dot" />{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i * Math.PI) / 4; return <g key={i}><path d={`M${60 + 9 * Math.cos(a)} ${30 + 9 * Math.sin(a)}L${60 + 24 * Math.cos(a)} ${30 + 24 * Math.sin(a)}`} /><circle cx={60 + 28 * Math.cos(a)} cy={30 + 28 * Math.sin(a)} r="3" /></g>; })}</>,
+  curve: <><path d="M8 50h104M8 10v40" /><path className="hot" d="M10 40C28 34 36 20 54 24S84 40 108 18" /><path d="M10 46C30 42 40 28 56 30S88 44 108 26M10 34C28 26 34 12 52 18S84 32 108 10" opacity=".5" /></>,
+  queue: <><rect x="8" y="22" width="22" height="16" className="dot" />{[44, 58, 72, 86, 100].map((x) => <circle key={x} cx={x} cy="30" r="5" />)}<path d="M32 30h8" className="hot" /></>,
+  bell: <><path d="M8 50h104M8 10v40" /><path className="hot" d="M10 48C30 46 40 12 58 12S86 46 108 48" /><path d="M10 12C40 12 70 24 108 44" opacity=".5" /></>,
 };
-const Glyph = ({ id }) => <svg className="glyph" viewBox="0 0 120 60" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
-  {GLYPHS[id] ?? <><path d="M60 8l5 14 14 5-14 5-5 14-5-14-14-5 14-5z" className="dot" /></>}</svg>;
+const Glyph = ({ shape }) => <svg className="glyph" viewBox="0 0 120 60" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
+  {GLYPHS[shape] ?? <><path d="M60 8l5 14 14 5-14 5-5 14-5-14-14-5 14-5z" className="dot" /></>}</svg>;
 
 // Only the toy outbreak model is flagged: it is the one topic with no map and no real-world calibration.
-const toy = (s) => s.domain === "public_health";
+// The topic's own domain title says when it is a sample or a toy, so the frontend never names a domain.
+const kindOf = (catalog, s) => { const t = catalog.domains[s.domain] ?? ""; return /toy/i.test(t) ? "toy" : /sample/i.test(t) ? "sample" : null; };
 
 export function Home({ catalog, onDescribe, onLibrary, onOpen, onPick, onError }) {
   const [text, setText] = useState("");
@@ -64,7 +65,7 @@ export function Home({ catalog, onDescribe, onLibrary, onOpen, onPick, onError }
           <span><Status value={e.status} /> {count(e.runs_per_strategy)} runs per strategy</span></button></li>)}</ul>}
       <h2>Explore possibilities</h2>
       <ul className="cards">{topics.map((s) => <li key={s.id}><button type="button" className="card" onClick={() => onPick(s.id)}>
-        <small>{catalog.domains[s.domain]}</small><b>{s.name}</b>{toy(s) && <em className="tag">Toy model, not a medical simulator</em>}</button></li>)}</ul>
+        <small>{catalog.domains[s.domain]}</small><b>{s.name}</b>{kindOf(catalog, s) === "toy" && <em className="tag">Toy model</em>}</button></li>)}</ul>
     </main>
   );
 }
@@ -80,9 +81,9 @@ export function Library({ catalog, onPick }) {
         const list = catalog.scenarios.filter((s) => s.domain === domain && match(s));
         return list.length > 0 && <section key={domain}><h2>{title}</h2>
           <ul className="cards">{list.map((s) => <li key={s.id}><button type="button" className="card" onClick={() => onPick(s.id)}>
-            <Glyph id={s.id} /><b>{s.name}</b>
+            <Glyph shape={s.preview} /><b>{s.name}</b>
             <span className="muted">{s.strategies.length} strategies</span>
-            <span className="tags"><em className="tag">{toy(s) ? "Sample · toy model" : /sample/i.test(catalog.domains[s.domain]) ? "Sample" : s.ai ? "AI-designed" : "Implemented"}</em></span>
+            <span className="tags"><em className="tag">{{ toy: "Sample · toy model", sample: "Sample" }[kindOf(catalog, s)] ?? (s.ai ? "AI-designed" : "Implemented")}</em></span>
             {s.example && <small>“{s.example}”</small>}</button></li>)}</ul></section>;
       })}
     </main>

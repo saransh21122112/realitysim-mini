@@ -32,6 +32,7 @@ class OutbreakScenario(Scenario):
     aliases = {"population": ("population of", "people"), "beds": ("beds",), "initial_cases": ("initial cases",),
                "days": ("days",), "budget": ("budget",)}
     constraints = ("budget",)
+    preview = "bell"
     visuals = {"scenery": "none", "props": [
         {"type": "crowd", "label": "Population", "unit": "person", "total": "population", "offset": [-8, 4],
          "groups": [{"gauge": "Active cases", "label": "Infected now", "color": "#ff3b52"},
