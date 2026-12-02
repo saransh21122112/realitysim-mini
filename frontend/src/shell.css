@@ -106,3 +106,12 @@
 .tree li.branch > button:first-child b { font-weight: 600; }
 .tree li.branch button[aria-pressed="true"] small { color: inherit; opacity: .85; }
 .why { border-left: 2px solid var(--accent); padding: 4px 0 4px 10px; margin: 12px 0; font-size: .9rem; }
+
+/* explorer: objects as compact chips so 40 of them do not fill the panel; four tabs must fit the narrow panel */
+.explorer .tree { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
+.explorer .tree li { margin: 0; }
+.explorer .tree li::before { display: none; }
+.explorer .tree button { padding: 3px 10px; min-height: 0; font-size: .85rem; border-radius: 6px; display: flex; flex-direction: column; align-items: flex-start; }
+.explorer .tree button small { color: var(--muted); font-weight: 400; font-size: .72rem; }
+.explorer .tree button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); } .explorer .tree button[aria-pressed="true"] small { color: inherit; }
+@media (min-width: 1100px) { #settings .segmented button { padding: .3rem .3rem; font-size: .8rem; } #settings .sheet-body { overflow-x: hidden; } }

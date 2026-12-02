@@ -24,6 +24,21 @@ function Trend({ sim, world }) {
   return spec ? <><h3>Measures over time</h3><Chart spec={spec} /></> : null;
 }
 
+/** Details of the selected object, read from the live frame so they update as the simulation plays. */
+function Inspector({ selected, sim, world, onClear }) {
+  if (!selected) return null;
+  const agent = sim?.agents.find((a) => a.id === selected);
+  const node = world?.nodes?.find((n) => n.id === selected);
+  const o = agent ?? node;
+  if (!o) return null;
+  const rows = agent ? [["Kind", agent.kind], ["Status", agent.status], ...(agent.speed !== null ? [["Speed", `${agent.speed.toFixed(0)} km/h`]] : []),
+    ["Position", `x ${agent.x.toFixed(1)}, y ${agent.y.toFixed(1)}`], ...(agent.moving ? [["Delay factor", `${agent.congestion.toFixed(2)}×`]] : []),
+    ...(agent.down ? [["Condition", "Out of service"]] : [])]
+    : [["Kind", node.kind], ["Position", `x ${node.x.toFixed(1)}, y ${node.y.toFixed(1)}`]];
+  return <section id="inspector"><h3>Inspector: {o.label ?? o.id}</h3><Readout rows={rows} />
+    <Button onClick={onClear}>Clear selection</Button></section>;
+}
+
 const cancel = (id) => api(`/api/experiments/${id}/cancel`, { method: "POST" }).catch(() => {});
 
 function Running({ id, progress }) {
@@ -41,11 +56,12 @@ function Running({ id, progress }) {
   </>;
 }
 
-export default function ResultsSheet({ open, onClose, sim, world, watching, progress, finished, onOpen, onHistory }) {
+export default function ResultsSheet({ open, onClose, sim, world, selected, onClearSelection, watching, progress, finished, onOpen, onHistory }) {
   const e = finished;
   const decisions = watching ? progress?.decisions ?? [] : e?.results?.decisions ?? [];
   return (
     <Sheet id="results" side="right" title="Results" open={open} onClose={onClose}>
+      <Inspector selected={selected} sim={sim} world={world} onClear={onClearSelection} />
       {watching ? <Running id={watching} progress={progress} /> : e ? <>
         <p><Status value={e.status} /> {e.name}</p>
         <p className={`winner${e.best?.acceptable === false ? " none" : ""}`}>
