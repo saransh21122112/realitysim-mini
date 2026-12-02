@@ -12,6 +12,7 @@ export function useProgress(id, onDone) {
       socket = new WebSocket(socketUrl(`/ws/experiments/${id}`));
       socket.onmessage = async (message) => {
         const next = JSON.parse(message.data);
+        if (next.phase === "finished") setState(next); // keeps the last checkpoints for the Experiment Lab after the run ends
         if (next.status === "unknown" || next.phase === "finished") {
           live = false;
           socket.close();

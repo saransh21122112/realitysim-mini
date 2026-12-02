@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { IoAlbumsOutline, IoArchiveOutline, IoCubeOutline, IoFlaskOutline, IoHomeOutline, IoSparkles, IoStatsChartOutline } from "react-icons/io5";
-import { api, count, errorText } from "../lib/api.js";
-import { Button, Readout, Status } from "./ui.jsx";
+import { api, count, errorText, format } from "../lib/api.js";
+import { color, linesSpec } from "../lib/charts.js";
+import { Button, Chart, Readout, Status, Table } from "./ui.jsx";
 import { Detail } from "./Observatory.jsx";
 import { Running } from "./ResultsSheet.jsx";
 
@@ -75,8 +76,31 @@ export function Library({ catalog, onPick }) {
   );
 }
 
+/** How the estimates settle as runs accumulate, from the server's checkpoint estimates. Flat lines mean converged. */
+function Convergence({ scenario, interim }) {
+  const success = scenario.metrics.find((m) => m.key === "success");
+  const strategies = Object.keys(interim.at(-1).estimates);
+  const nameOf = (id) => scenario.strategies.find((s) => s.id === id)?.name ?? id;
+  const spec = useMemo(() => {
+    if (!success || interim.length < 2) return null;
+    const out = linesSpec("", "runs per strategy", `${success.label} (%)`, strategies.map((id, i) => ({ x: interim.map((p) => p.completed),
+      y: interim.map((p) => 100 * p.estimates[id]?.[success.key]), mode: "lines+markers", name: nameOf(id), line: { color: color(i), width: 2 } })));
+    out.layout.height = 260; out.layout.margin = { l: 50, r: 10, t: 8, b: 80 }; out.layout.title = undefined;
+    return out;
+  }, [interim.length]);
+  const keys = scenario.metrics.filter((m) => interim.at(-1).estimates[strategies[0]]?.[m.key] !== undefined);
+  return <>
+    <h2>Estimates so far</h2>
+    <p className="muted">Mean of each monitored measure at the latest checkpoint ({count(interim.at(-1).completed)} runs per strategy).</p>
+    <Table head={["Strategy", ...keys.map((m) => m.label)]} rows={strategies.map((id) => [nameOf(id),
+      ...keys.map((m) => format(interim.at(-1).estimates[id][m.key], m))])} />
+    {spec && <><h2>Convergence</h2>
+      <p className="muted">Each point is a checkpoint. The run stops once the estimates stop moving and their intervals are narrow enough.</p><Chart spec={spec} /></>}
+  </>;
+}
+
 /** The experiment control room: what will be tested, how the run is going, and why more runs were requested. */
-export function Lab({ scenario, config, watching, progress, finished, running, onRun, onOpen }) {
+export function Lab({ scenario, config, watching, progress, interim, finished, running, onRun, onOpen }) {
   const names = config.strategies.map((id) => scenario.strategies.find((s) => s.id === id)?.name ?? id);
   const p = progress?.progress;
   const rows = [["Strategies", `${names.length}: ${names.join(", ")}`], ["Maximum runs per strategy", count(config.max_runs)],
@@ -94,6 +118,7 @@ export function Lab({ scenario, config, watching, progress, finished, running, o
         <Running id={watching} progress={progress} />
         {p && <Readout rows={names.map((n) => [n, `${count(p.completed)} of ${count(p.max_runs)} runs`])} />}
       </> : <p className="muted">Nothing is running.</p>}
+      {interim && <Convergence scenario={scenario} interim={interim} />}
       {!watching && finished && <><h2>Last result</h2>
         <p><Status value={finished.status} /> {finished.name}</p>
         <p className={`winner${finished.best?.acceptable === false ? " none" : ""}`}>

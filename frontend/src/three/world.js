@@ -494,7 +494,7 @@ export class World {
     this.route.visible = false;
     if (!item) return;
     const a = item.info;
-    this.tip.position.copy(item.position).add(new THREE.Vector3(0, 2.2, 0));
+    this.tip.position.copy(item.position).add(new THREE.Vector3(0, 3.4, 0));
     this.tip.element.textContent = [a.id, a.status, a.speed !== null ? `${a.speed.toFixed(0)} km/h` : null,
       `Position x ${a.x.toFixed(1)}, y ${a.y.toFixed(1)}`, a.moving ? `Delay factor ${a.congestion.toFixed(2)}x` : null]
       .filter(Boolean).join("\n");
