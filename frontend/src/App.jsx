@@ -16,6 +16,7 @@ import Dock from "./components/Dock.jsx";
 import SettingsSheet from "./components/SettingsSheet.jsx";
 import ResultsSheet, { Activity } from "./components/ResultsSheet.jsx";
 import Observatory from "./components/Observatory.jsx";
+import { Accounts } from "./components/Auth.jsx";
 import { NavRail, Home, Library, Lab, Decisions, Audit } from "./components/Shell.jsx";
 import Help from "./components/Help.jsx";
 import DesignStudio from "./components/DesignStudio.jsx";
@@ -509,6 +510,7 @@ export default function App() {
         onLibrary={() => setPage("library")} onOpen={(id) => { setPage("workbench"); setView({ type: "detail", id }); }}
         onDescribe={(text) => openStudio(text)} />}
       {entered && ready && page === "library" && !view && !studio && <Library catalog={catalog} onPick={pick} />}
+      {entered && ready && page === "accounts" && !view && !studio && <Accounts onError={setToast} />}
       {entered && ready && page === "audit" && !view && !studio && <Audit onError={setToast} />}
       {entered && ready && page === "decisions" && !view && !studio && <Decisions catalog={catalog} preferred={finished?.id} onReplay={replay} onError={setToast} />}
       {entered && ready && page === "lab" && !view && !studio && catalog.byId[config.scenario_id] && <Lab scenario={catalog.byId[config.scenario_id]}

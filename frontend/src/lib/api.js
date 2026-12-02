@@ -4,6 +4,7 @@ export async function api(path, options) {
     body: options.body && JSON.stringify(options.body),
   });
   const body = await response.json().catch(() => null);
+  if (response.status === 401 && !path.startsWith("/api/auth/")) dispatchEvent(new Event("auth-expired")); // session ended: show the sign-in screen
   if (!response.ok) {
     const error = new Error(typeof body?.detail === "string" ? body.detail : `Request failed (${response.status})`);
     error.fields = Array.isArray(body?.detail)

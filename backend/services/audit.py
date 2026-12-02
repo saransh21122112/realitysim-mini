@@ -2,6 +2,6 @@
 from ..models.db import AuditEvent
 
 
-def record(sessions, action: str, subject_id: str, summary: str, detail: dict | None = None) -> None:
+def record(sessions, action: str, subject_id: str, summary: str, detail: dict | None = None, actor: str = "local instance") -> None:
     with sessions.begin() as s:
-        s.add(AuditEvent(action=action, subject_id=subject_id, summary=summary[:300], detail=detail))
+        s.add(AuditEvent(actor=actor[:60], action=action, subject_id=subject_id, summary=summary[:300], detail=detail))

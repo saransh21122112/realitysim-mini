@@ -125,3 +125,10 @@
 .glyph { width: 100%; height: 64px; color: var(--muted); margin-bottom: 6px; padding: 6px; background: var(--page); border-radius: 6px; border: 1px solid var(--line); }
 .glyph .hot { stroke: var(--accent); stroke-width: 2; } .glyph .dot { fill: var(--accent); stroke: var(--accent); }
 .card:hover .glyph { color: var(--text); }
+
+/* sign-in and account pages */
+.signin { min-height: 100dvh; display: grid; place-items: center; background: var(--page); }
+.signin form { width: min(360px, calc(100vw - 32px)); display: grid; gap: 12px; padding: 32px; background: var(--solid); border: 1px solid var(--line); border-radius: 8px; }
+.signin h1 { margin: 0 0 8px; font-size: 1.5rem; } .signin input, .page.narrow input { width: 100%; }
+.page.narrow form { display: grid; gap: 12px; max-width: 420px; margin-top: 16px; }
+#rail .who { margin-bottom: 12px; color: var(--text); } #rail .who small { color: var(--muted); } #rail .who .link { margin-left: 6px; }

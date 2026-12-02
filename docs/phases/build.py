@@ -10,19 +10,27 @@ OUT = Path(__file__).parent
 
 # id: (label, file, column, row). Columns are 0-5, rows are 0-3: browser UI, live scene and libraries, network, backend.
 NODES = {
+    # lane 0: navigation and the live workbench
     "navrail": ("Nav rail", "Shell.jsx", 0, 0), "home": ("Home", "Shell.jsx", 1, 0), "library": ("Library", "Shell.jsx", 2, 0),
     "workbench": ("Workbench", "docked panels · App.jsx", 3, 0), "results": ("Results report", "Results.jsx", 4, 0),
-    "studio": ("Model Studio", "DesignStudio.jsx", 5, 0), "lab": ("Experiment Lab", "Shell.jsx", 6, 0), "decisions": ("Decision Intelligence", "Shell.jsx", 7, 0), "audit": ("Audit history", "Shell.jsx", 8, 0),
-    "chamber": ("Chamber + World", "Three.js, mounted once", 0, 1), "live": ("LiveLink", "live.js", 1, 1),
-    "charts": ("Charts", "charts.js", 2, 1), "report": ("Decision brief", "report.js", 3, 1),
-    "api": ("API client", "api.js", 4, 1), "progress": ("Progress", "useProgress.js", 5, 1),
-    "ws": ("WS /ws/live", "live frames", 1, 2), "rest": ("REST /api", "scenarios · experiments", 4, 2),
-    "xws": ("WS /ws/experiments", "progress", 5, 2),
-    "engine": ("Simulation engine", "unchanged", 1, 3), "runner": ("Experiment runner", "Monte Carlo workers", 4, 3), "auditdb": ("Audit log", "audit_events table", 5, 3),
-    "domains": ("Domains", "3 topic packages", 2, 3),
+    # lane 1: experiment, decision and governance pages
+    "studio": ("Model Studio", "DesignStudio.jsx", 0, 1), "lab": ("Experiment Lab", "Shell.jsx", 1, 1),
+    "decisions": ("Decision Intelligence", "Shell.jsx", 2, 1), "audit": ("Audit history", "Shell.jsx", 3, 1),
+    "signin": ("Sign-in + Accounts", "Auth.jsx", 4, 1),
+    # lane 2: scene and libraries
+    "chamber": ("Chamber + World", "Three.js, mounted once", 0, 2), "live": ("LiveLink", "live.js", 1, 2),
+    "charts": ("Charts", "charts.js", 2, 2), "report": ("Decision brief", "report.js", 3, 2),
+    "api": ("API client", "api.js", 4, 2), "progress": ("Progress", "useProgress.js", 5, 2),
+    # lane 3: network
+    "ws": ("WS /ws/live", "live frames", 1, 3), "rest": ("REST /api", "scenarios · experiments", 4, 3),
+    "xws": ("WS /ws/experiments", "progress", 5, 3),
+    # lane 4: server
+    "engine": ("Simulation engine", "unchanged", 1, 4), "runner": ("Experiment runner", "Monte Carlo workers", 4, 4),
+    "domains": ("Domains", "3 topic packages", 2, 4), "auditdb": ("Audit log", "audit_events table", 5, 4),
+    "authsvc": ("Auth guard", "accounts, roles, sessions", 3, 4),
 }
 EDGES = [("navrail", "home"), ("home", "api"), ("library", "api"), ("workbench", "chamber"), ("workbench", "live"),
-         ("results", "charts"), ("results", "report"), ("results", "api"), ("studio", "api"), ("lab", "api"), ("decisions", "api"), ("audit", "api"), ("rest", "auditdb"), ("decisions", "charts"), ("decisions", "report"), ("lab", "progress"), ("live", "ws"), ("api", "rest"),
+         ("results", "charts"), ("results", "report"), ("results", "api"), ("studio", "api"), ("lab", "api"), ("decisions", "api"), ("audit", "api"), ("rest", "auditdb"), ("signin", "api"), ("rest", "authsvc"), ("ws", "authsvc"), ("decisions", "charts"), ("decisions", "report"), ("lab", "progress"), ("live", "ws"), ("api", "rest"),
          ("progress", "xws"), ("ws", "engine"), ("rest", "runner"), ("runner", "engine"), ("domains", "engine")]
 
 PHASES = [
@@ -203,7 +211,7 @@ PHASES = [
          files=["frontend/src/components/Shell.jsx", "frontend/src/shell.css", "simulation_engine/base.py", "tests/test_previews.py"],
          checked=["All nine library cards show a glyph and the right tag", "Backend tests: 182 of 182 pass, including the guard that keeps domain names out of the frontend", "Light theme", "Node tests: 20 of 20 pass"],
          open_=["Schematics are static drawings, not live thumbnails of the 3D scene", "No future-domain cards: there is no roadmap data to show, and inventing one would be misleading", "Dark theme not re-checked after the glyphs were added"]),
-    dict(slug="phase-14-audit-history", n="14", title="Audit history (Release 3 begins)", pr="pending", date="2026-12-02",
+    dict(slug="phase-14-audit-history", n="14", title="Audit history (Release 3 begins)", pr="#16", date="2026-12-02",
          summary="The app now keeps a permanent record of the decisions people make through it, and shows it in a new page. It is the first piece of the enterprise release.",
          built=["A new append-only audit table. The server records when an experiment is started or cancelled, and when an AI-designed model is approved, with a plain-language summary and the settings involved.",
                 "A rejected request (an unknown scenario, a missing experiment) leaves no record.",
@@ -219,6 +227,26 @@ PHASES = [
          checked=["Started and cancelled a run from the Lab and saw both entries, newest first", "Backend tests: 184 of 184 pass", "Frontend tests: 20 of 20 pass"],
          open_=["No sign-in or roles: nothing says which person acted", "Experiment completion is not recorded, only the human actions",
                 "The audit table is never pruned, and there is no export", "Existing databases get the new table on the next start; no past events are back-filled"]),
+    dict(slug="phase-15-local-sign-in", n="15", title="Local sign-in, roles and named audit trail", pr="pending", date="2026-12-02",
+         summary="People can now be required to sign in with a username and password. Each account has a role, and the audit history names who did what.",
+         built=["Sign-in is off until the first account is created from the Accounts page (“Protect this instance”). That account is the admin, and from then on every request needs a signed-in session.",
+                "Three roles: viewer (read only), analyst (also run experiments and design or approve models), admin (also manage accounts and see the audit history). The server enforces them; the interface hides what a role cannot use and disables Run for viewers.",
+                "Passwords are hashed with scrypt from the Python standard library, with a per-account salt, at least 10 characters. Sessions are random tokens in an httpOnly cookie, stored on the server only as a hash, and last 12 hours.",
+                "Five wrong passwords for one username in five minutes lock it for the rest of that window. A wrong username and a wrong password give the same message.",
+                "Disabling an account, changing its role or resetting its password ends its sessions. The last active admin cannot be removed or demoted.",
+                "The live and experiment sockets need a session too. The audit history now records sign-ins, failed sign-ins and account changes, each with the person's name.",
+                "Eight new backend tests; the full suite passes (192)."],
+         why=["The brief's enterprise release needs people, permissions and accountability, and you chose local username and password.",
+              "Switching on only with the first account keeps the existing local, open behaviour for anyone who does not want sign-in, and means no default password ever exists."],
+         impact=["The server gains users and sessions tables, an auth guard that runs before every API request and every socket, and account endpoints. The simulation engine is untouched.",
+                 "The browser gains a sign-in gate around the whole app, an Accounts page and a user chip with Sign out."],
+         new=["signin", "authsvc"], changed=["rest", "ws", "audit"],
+         files=["backend/services/auth.py", "backend/api/auth.py", "backend/main.py", "backend/api/routes.py", "backend/models/db.py", "tests/test_auth.py", "frontend/src/components/Auth.jsx", "frontend/src/components/Shell.jsx", "README.md"],
+         checked=["Created the first account through the real form and was signed in", "Wrong password gave one generic message and cleared the field; the right one signed in", "A viewer could read but got 403 on run, audit and users, and the UI hid Audit and Accounts", "The admin's audit trail named each person and showed the failed sign-in", "Backend 192 and frontend 20 tests pass"],
+         open_=["No HTTPS: passwords travel in plain text unless you put a TLS proxy in front, and the session cookie is only marked Secure over HTTPS",
+                "No password recovery or change-your-own-password page; an admin resets passwords", "The lockout is per process and in memory, so it resets on restart",
+                "No single sign-on, and no separate workspaces: everyone sees the same experiments",
+                "Not tested with several browsers or users at once beyond the automated tests"]),
 ]
 
 CSS = """
@@ -242,8 +270,8 @@ code{background:#0b0f17;border:1px solid var(--line);border-radius:4px;padding:1
 .edge{fill:none;stroke:#34405a;stroke-width:1.2;opacity:.8}.edge.hot{stroke:#38d4f0;stroke-width:1.8}
 """
 
-LANES = ["Browser interface", "Live scene and libraries", "Network", "Server"]
-W, H, BW, BH = 1425, 520, 140, 52
+LANES = ["Browser: navigation and workbench", "Browser: experiments, decisions, governance", "Live scene and libraries", "Network", "Server"]
+W, H, BW, BH = 960, 640, 140, 52
 
 
 def pos(i):

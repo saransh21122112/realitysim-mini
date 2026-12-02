@@ -16,7 +16,9 @@ from ..models.db import AuditEvent, Experiment
 from ..llm.providers import ProviderError, get_provider, load_config
 from ..schemas.experiment import ApproveIn, ChatIn, CommandIn, DesignIn, ExperimentIn
 from ..services.command import interpret
+from ..services import auth as auth_service
 from ..services.audit import record
+from .auth import who
 from ..services.computer import build_context
 from ..services.live import serve_live
 from ..services.runner import ACTIVE
@@ -110,7 +112,7 @@ def create_experiment(body: ExperimentIn, request: Request):
         s.add(Experiment(id=experiment_id, name=name, scenario_id=scenario.id, status="queued", config=config))
     record(request.app.state.sessions, "experiment.started", experiment_id,
            f"Started experiment “{name}”: {len(strategies)} strategies, up to {body.max_runs:,} runs each",
-           {"scenario_id": scenario.id, "strategies": strategies, "max_runs": body.max_runs, "limits": config.get("limits")})
+           {"scenario_id": scenario.id, "strategies": strategies, "max_runs": body.max_runs, "limits": config.get("limits")}, actor=who(request))
     runner.submit(experiment_id, {**config, "preset": None})
     return {"id": experiment_id}
 
@@ -135,7 +137,7 @@ def cancel_experiment(experiment_id: str, request: Request):
     e = load(request, experiment_id)
     if not request.app.state.runner.cancel(experiment_id):
         raise HTTPException(409, "Experiment is not running")
-    record(request.app.state.sessions, "experiment.cancelled", experiment_id, f"Cancelled experiment “{e.name}”")
+    record(request.app.state.sessions, "experiment.cancelled", experiment_id, f"Cancelled experiment “{e.name}”", actor=who(request))
     return {"cancelling": True}
 
 
@@ -235,7 +237,7 @@ def approve_design(job_id: str, body: ApproveIn, request: Request):
         invalid([{"field": "values", "message": str(exc)[:500]}])
     record(request.app.state.sessions, "model.approved", job["scenario_id"],
            f"Approved AI-designed model “{data['name']}”, edited {len(body.values)} of {len(inputs)} inputs",
-           {"edited_inputs": sorted(body.values)})
+           {"edited_inputs": sorted(body.values)}, actor=who(request))
     return {"scenario_id": job["scenario_id"]}
 
 
@@ -266,6 +268,15 @@ def stop_chat(request: Request):
     return {"stopping": True}
 
 
+def allowed(socket: WebSocket) -> bool:
+    """Same site, and signed in when accounts exist. Sockets only read and play simulations, so any role may connect."""
+    if not same_origin(socket):
+        return False
+    if not socket.app.state.auth_enabled:
+        return True
+    return auth_service.user_for(socket.app.state.sessions, socket.cookies.get(auth_service.COOKIE)) is not None
+
+
 def same_origin(socket: WebSocket) -> bool:
     origin = socket.headers.get("origin")  # block other websites from driving or reading local simulations
     return not origin or origin.split("://", 1)[-1] == socket.headers.get("host")
@@ -273,7 +284,7 @@ def same_origin(socket: WebSocket) -> bool:
 
 @router.websocket("/ws/live")
 async def live_socket(socket: WebSocket):
-    if not same_origin(socket):
+    if not allowed(socket):
         await socket.close(code=1008)
         return
     await socket.accept()
@@ -282,7 +293,7 @@ async def live_socket(socket: WebSocket):
 
 @router.websocket("/ws/experiments/{experiment_id}")
 async def progress_socket(socket: WebSocket, experiment_id: str):
-    if not same_origin(socket):
+    if not allowed(socket):
         await socket.close(code=1008)
         return
     await socket.accept()

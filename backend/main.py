@@ -7,7 +7,9 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .api.auth import router as auth_router
 from .api.routes import router
+from .services import auth as auth_service
 from .models.db import make_session_factory
 from .llm.providers import get_provider
 from .services.computer import Computer
@@ -21,6 +23,8 @@ def create_app(database_url: str | None = None, workers: int | None = None) -> F
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.sessions = make_session_factory(database_url)
+        app.state.auth_enabled = auth_service.has_users(app.state.sessions)  # sign-in switches on with the first account
+        app.state.throttle = auth_service.Throttle()
         app.state.runner = Runner(app.state.sessions, workers)
         app.state.designer = Designer()
         app.state.computer = Computer(get_provider)
@@ -30,7 +34,7 @@ def create_app(database_url: str | None = None, workers: int | None = None) -> F
         app.state.runner.shutdown()
 
     app = FastAPI(title="RealitySim Mini", lifespan=lifespan)
-    # No auth: only answer to local host names (blocks DNS-rebinding from web pages).
+    # Only answer to local host names (blocks DNS-rebinding from web pages).
     hosts = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 
@@ -43,7 +47,7 @@ def create_app(database_url: str | None = None, workers: int | None = None) -> F
 
     @app.middleware("http")
     async def block_cross_site_writes(request, call_next):
-        # No auth: another website must not be able to start or cancel work on this machine.
+        # Another website must not be able to start or cancel work on this machine.
         # Browsers always send Origin on cross-site writes; scripts and curl send none.
         origin = request.headers.get("origin")
         if request.method not in ("GET", "HEAD", "OPTIONS") and origin \
@@ -51,6 +55,22 @@ def create_app(database_url: str | None = None, workers: int | None = None) -> F
             return JSONResponse({"detail": "Cross-site request blocked"}, status_code=403)
         return await call_next(request)
 
+    @app.middleware("http")
+    async def require_sign_in(request, call_next):
+        request.state.user = None
+        path = request.url.path
+        if path.startswith("/api/"):
+            request.state.user = auth_service.user_for(request.app.state.sessions, request.cookies.get(auth_service.COOKIE)) \
+                if getattr(request.app.state, "sessions", None) else None
+            if request.app.state.auth_enabled and not path.startswith("/api/auth/"):
+                user = request.state.user
+                if not user:
+                    return JSONResponse({"detail": "Sign in required"}, status_code=401)
+                if auth_service.RANK[user["role"]] < auth_service.RANK[auth_service.needed_role(request.method, path)]:
+                    return JSONResponse({"detail": "Your role does not allow this"}, status_code=403)
+        return await call_next(request)
+
+    app.include_router(auth_router)
     app.include_router(router)
     if (FRONTEND / "index.html").exists():
         app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
