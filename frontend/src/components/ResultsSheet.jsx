@@ -24,7 +24,7 @@ export default function ResultsSheet({ open, onClose, sim, watching, progress, f
       {watching ? <Running id={watching} progress={progress} /> : e ? <>
         <p><Status value={e.status} /> {e.name}</p>
         <p className={`winner${e.best?.acceptable === false ? " none" : ""}`}>
-          <span>{e.best?.acceptable === false ? "Winner" : "Cheapest strategy within your limits"}</span><b>{e.best?.name ?? "–"}</b></p>
+          <span>{e.best?.acceptable === false ? "No qualifying strategy" : "Cheapest strategy within your limits"}</span><b>{e.best?.name ?? "–"}</b></p>
         <Readout rows={[["Success probability", e.best?.success != null ? format(e.best.success, { unit: "%" }) : "–"],
           ["Runs per strategy", count(e.runs_per_strategy)], ["Scenario runs", count(e.total_runs)]]} />
         {e.error && <p className="bad">{e.error}</p>}
