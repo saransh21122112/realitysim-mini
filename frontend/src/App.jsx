@@ -49,6 +49,7 @@ export default function App() {
   const [sheets, setSheets] = useState({ settings: false, results: false });
   const [tab, setTab] = useState("setup");
   const [page, setPage] = useState("home");
+  const [selected, setSelected] = useState(null);
   // wide screens dock the settings and results panels permanently; narrow ones keep the slide-in drawers
   const [docked, setDocked] = useState(() => matchMedia("(min-width: 1100px)").matches);
   useEffect(() => { const m = matchMedia("(min-width: 1100px)"); const f = () => setDocked(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
@@ -75,6 +76,7 @@ export default function App() {
     try {
       s.chamber = new Chamber(chamberElement.current, stored("realitysim.quality") ?? "medium", initialTheme);
       s.world = new World(s.chamber);
+      s.world.onSelect = (id) => setSelected(id);
     } catch (error) {
       console.error(error);
       setChamberError(error.message); // panels and analysis keep working without WebGL
@@ -294,6 +296,9 @@ export default function App() {
     materialise();
     if (focusCommand) setTimeout(() => commandInput.current?.focus(), 800);
   }
+
+  useEffect(() => { scene.current.world?.select(selected); }, [selected]);
+  useEffect(() => setSelected(null), [world?.scenario_id, world?.run]);
 
   const scenario = ready && world ? catalog.byId[world.scenario_id] ?? null : null;
 
@@ -516,9 +521,10 @@ export default function App() {
           changes={world?.scenario_id === config.scenario_id ? world.changes : []} quality={quality} onQuality={applyQuality}
           onBuild={(patch) => { const next = { ...config, ...patch }; setConfig(next); materialise(next); }}
           onIntervene={(type, value) => link.send({ cmd: "intervene", type, value })}
+          explorer={{ nodes: world?.nodes ?? [], agents: sim?.agents ?? [], selected, onSelect: setSelected }}
           whatIf={{ branches, active, comparing, onBranch: branch, onCompare: compare, onOpenBranch: (i) => openBranch(i),
             onRemoveBranch: removeBranch }} />
-        <ResultsSheet open={sheets.results || docked} onClose={() => openSheet("results", false)} sim={sim} world={world} watching={watching}
+        <ResultsSheet open={sheets.results || docked} onClose={() => openSheet("results", false)} sim={sim} world={world} selected={selected} onClearSelection={() => setSelected(null)} watching={watching}
           progress={progress} finished={finished} onOpen={(id) => setView({ type: "detail", id })}
           onHistory={() => setView({ type: "history" })} />
         <Dock chat={<ChatPanel messages={messages} thinking={thinking} pending={pending} catalog={catalog} scenario={scenario}

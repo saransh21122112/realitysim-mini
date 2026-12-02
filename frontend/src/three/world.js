@@ -66,8 +66,20 @@ export class World {
       const r = chamber.renderer.domElement.getBoundingClientRect();
       this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     });
+    // a click selects the object under the pointer; a drag (orbiting the camera) does not
+    let down = null;
+    const canvas = chamber.renderer.domElement;
+    canvas.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; });
+    canvas.addEventListener("click", (e) => {
+      if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+      this.hover();
+      this.onSelect?.(this.hoverId);
+    });
     chamber.tickers.add((dt, now) => this.tick(dt, now));
   }
+
+  /** Keeps a mover's label up while it is selected in the explorer or by clicking. */
+  select(id) { this.selectedId = id; }
 
   at(node, y = 0) { return new THREE.Vector3(node.x - HALF, y, HALF - node.y); }
 
@@ -463,13 +475,14 @@ export class World {
       const hit = mesh.count ? this.raycaster.intersectObject(mesh, false)[0] : null;
       if (hit) { id = ids[hit.instanceId]; break; }
     }
-    const item = id && this.agents.get(id);
+    this.hoverId = id;
+    const item = (id ?? this.selectedId) && this.agents.get(id ?? this.selectedId);
     this.tip.visible = Boolean(item);
     this.route.visible = false;
     if (!item) return;
     const a = item.info;
     this.tip.position.copy(item.position).add(new THREE.Vector3(0, 2.2, 0));
-    this.tip.element.textContent = [id, a.status, a.speed !== null ? `${a.speed.toFixed(0)} km/h` : null,
+    this.tip.element.textContent = [a.id, a.status, a.speed !== null ? `${a.speed.toFixed(0)} km/h` : null,
       `Position x ${a.x.toFixed(1)}, y ${a.y.toFixed(1)}`, a.moving ? `Delay factor ${a.congestion.toFixed(2)}x` : null]
       .filter(Boolean).join("\n");
     if (a.road) {

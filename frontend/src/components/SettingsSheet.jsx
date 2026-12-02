@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { IoCubeOutline, IoClose, IoFlashOutline, IoGitBranchOutline, IoGitCompareOutline } from "react-icons/io5";
+import { groupByKind } from "../lib/explorer.js";
 import { branchTree } from "../lib/branches.js";
 import SourceList from "./Sources.jsx";
 import { Button, Segmented, Sheet } from "./ui.jsx";
@@ -33,6 +34,16 @@ function Condition({ spec, onApply }) {
   );
 }
 
+/** Every object in the world, grouped by kind. Selecting one shows it in the inspector and keeps its label up in 3D. */
+function Explorer({ nodes, agents, selected, onSelect }) {
+  const section = (title, items) => items.length > 0 && <section key={title}><h3>{title}</h3>
+    {groupByKind(items).map((g) => <details key={g.kind} open={g.members.length <= 12}><summary>{g.kind} <span className="muted">({g.members.length})</span></summary>
+      <ul className="list tree">{g.members.map((m) => <li key={m.id}><button type="button" aria-pressed={selected === m.id}
+        onClick={() => onSelect(selected === m.id ? null : m.id)}>{m.label ?? m.id}{m.status && <small>{m.status}</small>}</button></li>)}</ul></details>)}</section>;
+  if (!nodes.length && !agents.length) return <p className="muted">This simulation has no objects in the 3D world. Its measures are in the Results panel.</p>;
+  return <div className="explorer">{section("Places", nodes)}{section("Moving units", agents)}</div>;
+}
+
 function WhatIf({ options, branches, active, comparing, onBranch, onOpenBranch, onRemoveBranch, onCompare }) {
   const [index, setIndex] = useState(0);
   const [amount, setAmount] = useState(options[0]?.default ?? "");
@@ -63,7 +74,7 @@ function WhatIf({ options, branches, active, comparing, onBranch, onOpenBranch, 
 }
 
 export default function SettingsSheet({ open, tab, setTab, onClose, scenario, config, setConfig, changes, invalid, quality,
-  onQuality, onBuild, onIntervene, whatIf }) {
+  onQuality, onBuild, onIntervene, whatIf, explorer }) {
   const set = (patch) => setConfig((old) => ({ ...old, ...patch }));
   const setParam = (key, value) => setConfig((old) => ({ ...old, params: { ...old.params, [key]: value } }));
   const groups = { resources: [], environment: [], constraints: [] };
@@ -85,7 +96,7 @@ export default function SettingsSheet({ open, tab, setTab, onClose, scenario, co
   return (
     <Sheet id="settings" side="left" title="Settings" open={open} onClose={onClose}>
       <Segmented label="Settings section" value={tab} onChange={setTab}
-        options={[["setup", "Setup"], ["live", "Live changes"], ["whatif", "What-if"]]} />
+        options={[["setup", "Setup"], ["objects", "Objects"], ["live", "Live changes"], ["whatif", "What-if"]]} />
       <div hidden={tab !== "setup"}>
         <p className="muted">{scenario.objective}</p>
         <div className="grid">{groups.resources}</div>
@@ -121,6 +132,7 @@ export default function SettingsSheet({ open, tab, setTab, onClose, scenario, co
         <label>3D quality<select aria-label="3D quality" value={quality} onChange={(e) => onQuality(e.target.value)}>
           {["low", "medium", "high"].map((q) => <option key={q} value={q}>{q}</option>)}</select></label>
       </div>
+      <div hidden={tab !== "objects"}><Explorer {...explorer} /></div>
       <div hidden={tab !== "live"}>
         <p className="muted">Applies at the current simulation time. Earlier events stay as they were.</p>
         {scenario.interventions.length === 0 && <p>This simulation has no live conditions.</p>}
