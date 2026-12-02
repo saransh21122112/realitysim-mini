@@ -12,7 +12,7 @@ OUT = Path(__file__).parent
 NODES = {
     "navrail": ("Nav rail", "Shell.jsx", 0, 0), "home": ("Home", "Shell.jsx", 1, 0), "library": ("Library", "Shell.jsx", 2, 0),
     "workbench": ("Workbench", "docked panels · App.jsx", 3, 0), "results": ("Results report", "Results.jsx", 4, 0),
-    "studio": ("Model Studio", "DesignStudio.jsx", 5, 0),
+    "studio": ("Model Studio", "DesignStudio.jsx", 5, 0), "lab": ("Experiment Lab", "Shell.jsx", 6, 0),
     "chamber": ("Chamber + World", "Three.js, mounted once", 0, 1), "live": ("LiveLink", "live.js", 1, 1),
     "charts": ("Charts", "charts.js", 2, 1), "report": ("Decision brief", "report.js", 3, 1),
     "api": ("API client", "api.js", 4, 1), "progress": ("Progress", "useProgress.js", 5, 1),
@@ -22,7 +22,7 @@ NODES = {
     "domains": ("Domains", "3 topic packages", 2, 3),
 }
 EDGES = [("navrail", "home"), ("home", "api"), ("library", "api"), ("workbench", "chamber"), ("workbench", "live"),
-         ("results", "charts"), ("results", "report"), ("results", "api"), ("studio", "api"), ("live", "ws"), ("api", "rest"),
+         ("results", "charts"), ("results", "report"), ("results", "api"), ("studio", "api"), ("lab", "api"), ("lab", "progress"), ("live", "ws"), ("api", "rest"),
          ("progress", "xws"), ("ws", "engine"), ("rest", "runner"), ("runner", "engine"), ("domains", "engine")]
 
 PHASES = [
@@ -135,6 +135,21 @@ PHASES = [
          checked=["Selecting vehicles and warehouses from the explorer filled the inspector with live values and kept the 3D label up", "Node tests: 20 of 20 pass"],
          open_=["Clicking an object directly in 3D was not confirmed in the headless browser: the handler fires but I could not land a click on a moving truck",
                 "No highlight ring around the selected object, only its label", "Only checked on the Delivery scenario"]),
+    dict(slug="phase-9-experiment-lab", n="9", title="Experiment Lab page", pr="pending", date="2026-12-02",
+         summary="Running experiments now has its own page: what is being tested, how the run is going, why more runs were requested, and the last result, all in one place.",
+         built=["A new Experiment Lab entry in the navigation rail.",
+                "Configuration: strategies, run budget, success and failure thresholds, seed, tuning.",
+                "Live run: runs completed against the budget for each strategy, throughput, batch size and workers, time to the next check, the checkpoint stage, and the plain-language reason for more runs, plus Cancel.",
+                "The last result, with “No qualifying strategy” when none qualifies, and a button to open the full analysis.",
+                "A Run experiments button, so a run can be started and watched without leaving the page."],
+         why=["The brief wants an experiment control room, not a progress bar in a side panel.",
+              "People trust a long-running computation more when they can see its settings and its reasoning."],
+         impact=["A new page in the shell, fed by the same experiment progress WebSocket and API client as before. It reuses the running-panel component from the Results panel.",
+                 "No new request, field or server change. Worker utilization is not shown, because the server reports the worker count but not how busy each worker is."],
+         new=["lab"], changed=[],
+         files=["frontend/src/components/Shell.jsx", "frontend/src/components/ResultsSheet.jsx", "frontend/src/App.jsx"],
+         checked=["Started a Delivery run from the Lab page and saw live numbers, the checkpoint and the reason", "The last result showed “No qualifying strategy”", "Node tests: 20 of 20 pass"],
+         open_=["No convergence plot and no per-strategy estimates during the run, because the server does not stream them", "Only checked on Delivery, dark theme"]),
 ]
 
 CSS = """
@@ -159,7 +174,7 @@ code{background:#0b0f17;border:1px solid var(--line);border-radius:4px;padding:1
 """
 
 LANES = ["Browser interface", "Live scene and libraries", "Network", "Server"]
-W, H, BW, BH = 960, 520, 140, 52
+W, H, BW, BH = 1115, 520, 140, 52
 
 
 def pos(i):
