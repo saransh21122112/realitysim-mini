@@ -92,3 +92,16 @@
 .stepper li b { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; background: var(--fill); font-size: .75rem; }
 .stepper li.done { color: var(--text); } .stepper li.done b { background: var(--good); color: var(--accent-ink); }
 .stepper li[aria-current="step"] { color: var(--text); border-color: var(--ai); box-shadow: inset 0 -2px var(--ai); } .stepper li[aria-current="step"] b { background: var(--ai); color: #fff; }
+
+/* what-if branch tree: indent by depth, with a connector to the parent */
+.tree { padding: 0; list-style: none; }
+.tree li.branch { display: flex; align-items: center; gap: 4px; margin-left: calc(var(--depth, 0) * 16px); position: relative; }
+.tree li.branch::before { content: ""; position: absolute; left: -10px; top: 50%; width: 8px; border-top: 1px solid var(--line); }
+.tree li.branch[style*="--depth: 0"]::before { display: none; }
+.tree li.branch > button:first-child { flex: 1; text-align: left; display: flex; flex-direction: column; border-radius: 6px; padding: 6px 10px; }
+.tree li.branch small { color: var(--muted); font-weight: 400; }
+.tree li.branch button[aria-pressed="true"] { box-shadow: inset 2px 0 var(--accent); }
+.tree li.branch > button:first-child { align-items: flex-start; border-radius: 8px; font-weight: 500; line-height: 1.3; min-height: 0; }
+.tree li.branch > button.round { width: 32px; height: 32px; flex: none; }
+.tree li.branch > button:first-child b { font-weight: 600; }
+.tree li.branch button[aria-pressed="true"] small { color: inherit; opacity: .85; }

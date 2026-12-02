@@ -16,10 +16,10 @@ NODES = {
     "chamber": ("Chamber + World", "Three.js, mounted once", 0, 1), "live": ("LiveLink", "live.js", 1, 1),
     "charts": ("Charts", "charts.js", 2, 1), "report": ("Decision brief", "report.js", 3, 1),
     "api": ("API client", "api.js", 4, 1), "progress": ("Progress", "useProgress.js", 5, 1),
-    "ws": ("WebSocket /ws/live", "live frames", 1, 2), "rest": ("REST /api", "scenarios, experiments, ai", 4, 2),
-    "xws": ("WebSocket /ws/experiments", "progress", 5, 2),
+    "ws": ("WS /ws/live", "live frames", 1, 2), "rest": ("REST /api", "scenarios · experiments", 4, 2),
+    "xws": ("WS /ws/experiments", "progress", 5, 2),
     "engine": ("Simulation engine", "unchanged", 1, 3), "runner": ("Experiment runner", "Monte Carlo workers", 4, 3),
-    "domains": ("Domains", "logistics · health · service desk", 2, 3),
+    "domains": ("Domains", "3 topic packages", 2, 3),
 }
 EDGES = [("navrail", "home"), ("home", "api"), ("library", "api"), ("workbench", "chamber"), ("workbench", "live"),
          ("results", "charts"), ("results", "report"), ("results", "api"), ("studio", "api"), ("live", "ws"), ("api", "rest"),
@@ -69,7 +69,7 @@ PHASES = [
          files=["frontend/src/components/DesignStudio.jsx", "frontend/src/shell.css"],
          checked=["The stage bar renders with stage 1 active"],
          open_=["The grouped review table was not checked, because that needs a real AI design run"]),
-    dict(slug="phase-4-tradeoff-chart", n="4", title="Cost and success trade-off chart", pr="this PR", date="2026-12-02",
+    dict(slug="phase-4-tradeoff-chart", n="4", title="Cost and success trade-off chart", pr="#4", date="2026-12-02",
          summary="One picture answers the core question of a decision: what does each strategy cost, and does it meet the success target?",
          built=["A scatter chart on the results screen: one point per strategy, with 95% intervals on both axes.",
                 "A dashed line at your success limit, so qualifying strategies are visibly above it.",
@@ -79,6 +79,20 @@ PHASES = [
          new=[], changed=["charts", "results"],
          files=["frontend/src/lib/charts.js", "frontend/src/components/Results.jsx"],
          checked=["Rendered on a real saved Delivery run in dark theme"], open_=["Light theme and an automated test (the chart module imports Plotly)"]),
+    dict(slug="phase-5-whatif-tree", n="5", title="What-if branch tree", pr="pending", date="2026-12-02",
+         summary="Branches used to be a flat list of names. They are now a tree that shows which branch was made from which, so a chain of what-ifs is easy to follow before you compare outcomes.",
+         built=["The What-if tab shows branches as an indented tree, with each branch labelled “from” its parent.",
+                "The parent is worked out from the branch's own events, so no stored data or backend change is needed.",
+                "Select a branch to open it in the 3D world, delete it, or compare all branches, exactly as before.",
+                "Two node tests cover the tree rules, including a branch whose new change happens earlier in time than its parent's."],
+         why=["A what-if is rarely a single change. Users stack changes (more traffic, then bad weather) and need to see the chain to trust a comparison.",
+              "The old list looked the same whether a branch came from the original or from another branch."],
+         impact=["A small pure module, branches.js, feeds the What-if tab inside the Workbench settings panel. It is not a diagram box because it has no runtime of its own.",
+                 "The branch state and the compare flow in App.jsx are unchanged, and nothing changes on the server."],
+         new=[], changed=["workbench"],
+         files=["frontend/src/lib/branches.js", "frontend/tests-branches.test.js", "frontend/src/components/SettingsSheet.jsx", "frontend/src/shell.css"],
+         checked=["Created three branches in the browser, one nested under another", "Node tests: 15 of 15 pass"],
+         open_=["Light theme not checked", "The Compare screen itself is unchanged"]),
 ]
 
 CSS = """
@@ -97,9 +111,9 @@ ul{margin:0;padding-left:1.1rem}li{margin:6px 0}.card.link{display:block;text-de
 .legend{display:flex;gap:20px;flex-wrap:wrap;margin:12px 4px 0;font-size:.85rem;color:var(--muted)}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 code{background:#0b0f17;border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:.85em}nav.top{margin-bottom:32px;font-size:.9rem}
 .lane{fill:#10151f;stroke:#1d2636}.lanelabel{fill:#5f6d84;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
-.box{fill:#161d2a;stroke:#2a3447;stroke-width:1}.box.dim{opacity:.55}.box.new{fill:#0f2a33;stroke:#38d4f0;stroke-width:1.6}.box.changed{fill:#211c3a;stroke:#a78bfa;stroke-width:1.6}
-.t1{fill:#e8edf5;font-size:13px;font-weight:600}.t2{fill:#8793a8;font-size:10.5px}.dim .t1,.dim .t2{fill:#6b778c}
-.edge{fill:none;stroke:#3a465c;stroke-width:1.3}.edge.hot{stroke:#38d4f0;stroke-width:1.8}
+.box{fill:#161d2a;stroke:#2a3447;stroke-width:1}g.dim{opacity:.9}.box.new{fill:#0f2a33;stroke:#38d4f0;stroke-width:1.6}.box.changed{fill:#211c3a;stroke:#a78bfa;stroke-width:1.6}
+.t1{fill:#e8edf5;font-size:13px;font-weight:600}.t2{fill:#8793a8;font-size:10.5px}.dim .t1{fill:#a9b4c6}.dim .t2{fill:#7d8aa0}
+.edge{fill:none;stroke:#34405a;stroke-width:1.2;opacity:.8}.edge.hot{stroke:#38d4f0;stroke-width:1.8}
 """
 
 LANES = ["Browser interface", "Live scene and libraries", "Network", "Server"]
@@ -108,26 +122,34 @@ W, H, BW, BH = 960, 520, 140, 52
 
 def pos(i):
     _, _, col, row = NODES[i]
-    return 20 + col * 155, 36 + row * 122
+    return 20 + col * 155, 56 + row * 122
 
 
 def diagram(new=(), changed=()):
     hot = set(new) | set(changed)
     parts = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="Architecture diagram"><defs>'
-             '<marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">'
-             '<path d="M0 0L8 4L0 8z" fill="#3a465c"/></marker><marker id="h" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">'
+             '<marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">'
+             '<path d="M0 0L8 4L0 8z" fill="#3a465c"/></marker><marker id="h" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">'
              '<path d="M0 0L8 4L0 8z" fill="#38d4f0"/></marker></defs>']
     for r, name in enumerate(LANES):
-        parts.append(f'<rect class="lane" x="8" y="{20 + r * 122}" width="{W - 16}" height="104" rx="8"/>'
+        parts.append(f'<rect class="lane" x="8" y="{20 + r * 122}" width="{W - 16}" height="112" rx="8"/>'
                      f'<text class="lanelabel" x="18" y="{34 + r * 122}">{name}</text>')
     for a, b in EDGES:
         (x1, y1), (x2, y2) = pos(a), pos(b)
-        x1 += BW / 2; x2 += BW / 2
-        down = y2 >= y1
-        y1 += BH if down else 0; y2 += 0 if down else BH
-        mid = (y1 + y2) / 2
         cls = "edge hot" if a in hot or b in hot else "edge"
-        parts.append(f'<path class="{cls}" d="M{x1} {y1} C{x1} {mid} {x2} {mid} {x2} {y2}" marker-end="url(#{"h" if "hot" in cls else "a"})"/>')
+        mark = "h" if "hot" in cls else "a"
+        if y1 == y2:  # same row: straight when neighbours, otherwise a U under the boxes
+            lo, hi = sorted((x1, x2))
+            if hi - lo <= 155:
+                d = f"M{lo + BW} {y1 + BH / 2} L{hi} {y1 + BH / 2}" if x1 < x2 else f"M{hi} {y1 + BH / 2} L{lo + BW} {y1 + BH / 2}"
+            else:
+                d = f"M{x1 + BW / 2} {y1 + BH} C{x1 + BW / 2} {y1 + BH + 34} {x2 + BW / 2} {y1 + BH + 34} {x2 + BW / 2} {y2 + BH}"
+        else:
+            down = y2 > y1
+            sx, sy, ex, ey = x1 + BW / 2, y1 + (BH if down else 0), x2 + BW / 2, y2 + (0 if down else BH)
+            m = (sy + ey) / 2
+            d = f"M{sx} {sy} C{sx} {m} {ex} {m} {ex} {ey}"
+        parts.append(f'<path class="{cls}" d="{d}" marker-end="url(#{mark})"/>')
     for i, (label, sub, _, _) in NODES.items():
         x, y = pos(i)
         cls = "new" if i in new else "changed" if i in changed else "dim" if hot else ""
