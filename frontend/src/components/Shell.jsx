@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { IoAlbumsOutline, IoArchiveOutline, IoCubeOutline, IoHomeOutline, IoSparkles } from "react-icons/io5";
+import { IoAlbumsOutline, IoArchiveOutline, IoCubeOutline, IoFlaskOutline, IoHomeOutline, IoSparkles } from "react-icons/io5";
 import { api, count, errorText } from "../lib/api.js";
-import { Button, Status } from "./ui.jsx";
+import { Button, Readout, Status } from "./ui.jsx";
+import { Running } from "./ResultsSheet.jsx";
 
 const NAV = [["home", "Home", IoHomeOutline], ["library", "Simulation Library", IoAlbumsOutline],
-  ["workbench", "Workbench", IoCubeOutline], ["saved", "Saved runs", IoArchiveOutline], ["studio", "Model Studio", IoSparkles]];
+  ["workbench", "Workbench", IoCubeOutline], ["lab", "Experiment Lab", IoFlaskOutline], ["saved", "Saved runs", IoArchiveOutline], ["studio", "Model Studio", IoSparkles]];
 
 export function NavRail({ page, onPage, online }) {
   return (
@@ -69,6 +70,34 @@ export function Library({ catalog, onPick }) {
             <span className="tags"><em className="tag">{toy(s) ? "Toy model" : s.ai ? "AI-designed" : "Implemented"}</em></span>
             {s.example && <small>“{s.example}”</small>}</button></li>)}</ul></section>;
       })}
+    </main>
+  );
+}
+
+/** The experiment control room: what will be tested, how the run is going, and why more runs were requested. */
+export function Lab({ scenario, config, watching, progress, finished, running, onRun, onOpen }) {
+  const names = config.strategies.map((id) => scenario.strategies.find((s) => s.id === id)?.name ?? id);
+  const p = progress?.progress;
+  const rows = [["Strategies", `${names.length}: ${names.join(", ")}`], ["Maximum runs per strategy", count(config.max_runs)],
+    ["Success threshold", `${config.limits.min_success}%`], ["Serious failure threshold", `${config.limits.max_failure}%`],
+    ["Random seed", config.seed], ["Tune strategies first", config.tune ? `yes (${config.tune_trials} trials)` : "no"]];
+  return (
+    <main className="page lab">
+      <h1>Experiment Lab</h1>
+      <p className="muted">{scenario.name}. Every strategy faces the same simulated conditions; runs continue until the results are stable or the budget is used.</p>
+      <h2>Configuration</h2>
+      <Readout rows={rows} />
+      <div className="row"><Button icon={IoFlaskOutline} className="primary" disabled={running} onClick={onRun}>{running ? "Running…" : "Run experiments"}</Button></div>
+      <h2>Live run</h2>
+      {watching ? <>
+        <Running id={watching} progress={progress} />
+        {p && <Readout rows={names.map((n) => [n, `${count(p.completed)} of ${count(p.max_runs)} runs`])} />}
+      </> : <p className="muted">Nothing is running.</p>}
+      {!watching && finished && <><h2>Last result</h2>
+        <p><Status value={finished.status} /> {finished.name}</p>
+        <p className={`winner${finished.best?.acceptable === false ? " none" : ""}`}>
+          <span>{finished.best?.acceptable === false ? "No qualifying strategy" : "Cheapest strategy within your limits"}</span><b>{finished.best?.name ?? "–"}</b></p>
+        <Button className="primary" onClick={() => onOpen(finished.id)}>Open full analysis</Button></>}
     </main>
   );
 }

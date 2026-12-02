@@ -41,7 +41,7 @@ function Inspector({ selected, sim, world, onClear }) {
 
 const cancel = (id) => api(`/api/experiments/${id}/cancel`, { method: "POST" }).catch(() => {});
 
-function Running({ id, progress }) {
+export function Running({ id, progress }) {
   const p = progress?.progress;
   const latest = progress?.decisions?.at(-1);
   return <>
