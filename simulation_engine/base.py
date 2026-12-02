@@ -7,6 +7,9 @@ from typing import Any, ClassVar
 from pydantic import BaseModel, ConfigDict
 
 
+PREVIEWS = ("grid", "shelves", "network", "hub", "curve", "queue", "bell")
+
+
 class ScenarioParams(BaseModel):
     """Base for scenario settings. Unknown or non-finite values are rejected."""
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
@@ -164,6 +167,8 @@ class Scenario(ABC):
     #                "capacity": parameter name (slots) | "total": parameter name (crowd),
     #                "groups": [{"gauge", "label", "color"}], "rest": {"label", "color"}  (crowd)}]}
     visuals: ClassVar[dict] = {}
+    # a generic schematic name for the library card (one of PREVIEWS); the topic picks it, the frontend never names topics
+    preview: ClassVar[str] = ""
     constraints: ClassVar[tuple[str, ...]] = ()  # settings that are limits or targets
     order: ClassVar[int] = 100                   # position in menus within its domain
     example: ClassVar[str] = ""                  # example typed command
@@ -233,5 +238,5 @@ class Scenario(ABC):
             "strategies": [asdict(s) for s in self.strategies],
             "presets": self.presets, "aliases": list(self.aliases),
             "interventions": [asdict(i) for i in self.interventions], "time_unit": self.time_unit,
-            "constraints": list(self.constraints), "order": self.order, "example": self.example,
+            "constraints": list(self.constraints), "order": self.order, "example": self.example, "preview": self.preview,
         }

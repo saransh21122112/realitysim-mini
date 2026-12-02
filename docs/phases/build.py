@@ -194,13 +194,14 @@ PHASES = [
          summary="Each simulation card in the library now shows a small schematic of its 3D world and says plainly whether it is implemented, a sample, or AI-designed.",
          built=["A schematic per topic: a street grid with a route for delivery, shelving for the warehouse, a supplier network, depot spokes for the fleet, a forecast curve for demand, a queue for support, and an outbreak curve.",
                 "AI-designed models get a neutral spark glyph, because their world is built from their own recipe.",
-                "Tags: Implemented, Sample (the support desk domain), Sample · toy model (the outbreak), AI-designed."],
+                "Tags: Implemented, Sample (the support desk domain), Sample · toy model (the outbreak), AI-designed.",
+                "Each topic declares its own preview shape and the server sends it in the catalog, so the frontend never names a domain. A first version hard-coded topic names; a guard test caught it and it was fixed in a follow-up."],
          why=["The brief asks for domain-specific imagery and a clear split between implemented and sample domains.",
               "A card that only shows text gives no sense of what each simulation looks like."],
-         impact=["Presentation only, inside the Library page. The schematics are drawn shapes with no data, so they cannot imply results. No request, no server change."],
+         impact=["The Library page draws a schematic chosen by a new `preview` field that each topic declares and the catalog already carries. The schematics are drawn shapes with no data, so they cannot imply results. No new request; one new field on the existing catalog."],
          new=[], changed=["library"],
-         files=["frontend/src/components/Shell.jsx", "frontend/src/shell.css"],
-         checked=["All nine library cards show a glyph and the right tag", "Light theme", "Node tests: 20 of 20 pass"],
+         files=["frontend/src/components/Shell.jsx", "frontend/src/shell.css", "simulation_engine/base.py", "tests/test_previews.py"],
+         checked=["All nine library cards show a glyph and the right tag", "Backend tests: 182 of 182 pass, including the guard that keeps domain names out of the frontend", "Light theme", "Node tests: 20 of 20 pass"],
          open_=["Schematics are static drawings, not live thumbnails of the 3D scene", "No future-domain cards: there is no roadmap data to show, and inventing one would be misleading", "Dark theme not re-checked after the glyphs were added"]),
 ]
 
