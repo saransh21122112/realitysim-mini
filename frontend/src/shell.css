@@ -105,3 +105,4 @@
 .tree li.branch > button.round { width: 32px; height: 32px; flex: none; }
 .tree li.branch > button:first-child b { font-weight: 600; }
 .tree li.branch button[aria-pressed="true"] small { color: inherit; opacity: .85; }
+.why { border-left: 2px solid var(--accent); padding: 4px 0 4px 10px; margin: 12px 0; font-size: .9rem; }
