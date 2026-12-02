@@ -5,6 +5,13 @@ import { api, errorText } from "../lib/api.js";
 import { Basis, SourceNote } from "./Sources.jsx";
 import { Button } from "./ui.jsx";
 
+const STAGES = ["Describe the system", "Research and construct", "Validate the model", "Review and approve"];
+
+function Stepper({ stage }) {
+  return <ol className="stepper" aria-label="Model creation stages">{STAGES.map((name, i) =>
+    <li key={name} aria-current={i === stage ? "step" : undefined} className={i < stage ? "done" : ""}><b>{i + 1}</b> {name}</li>)}</ol>;
+}
+
 function Review({ job, onApprove, onDiscard, busy }) {
   const { recipe, warnings, searches, provider, model } = job.draft;
   const [values, setValues] = useState(() => Object.fromEntries(recipe.parameters.map((p) => [p.key, p.value])));
@@ -21,14 +28,18 @@ function Review({ job, onApprove, onDiscard, busy }) {
       {warnings.map((w) => <p className="warn" key={w}><IoWarning aria-label="Warning" /> {w}</p>)}
     </div>
     <h3>Inputs: check and edit these before approving</h3>
-    <div className="scroll"><table>
-      <thead><tr><th scope="col">Input</th><th scope="col">Value</th><th scope="col">Where it came from</th></tr></thead>
-      <tbody>{recipe.parameters.map((p) => <tr key={p.key}>
-        <td>{p.label}<small>{p.unit}</small></td>
-        <td><input type="number" step="any" className="short" aria-label={p.label} value={values[p.key]}
-          onChange={(e) => setValues({ ...values, [p.key]: e.target.value })} /></td>
-        <td><Basis value={p.basis} /><SourceNote input={p} /></td></tr>)}</tbody>
-    </table></div>
+    {[["cited", "Source-backed (cited, not verified)"], ["estimate", "AI-estimated"], ["user", "Specified by you"]].map(([basis, title]) => {
+      const rows = recipe.parameters.filter((p) => (p.basis ?? "estimate") === basis);
+      return rows.length > 0 && <section key={basis}><h4>{title} <span className="muted">({rows.length})</span></h4>
+        <div className="scroll"><table>
+          <thead><tr><th scope="col">Input</th><th scope="col">Value</th><th scope="col">Where it came from</th></tr></thead>
+          <tbody>{rows.map((p) => <tr key={p.key}>
+            <td>{p.label}<small>{p.unit}</small></td>
+            <td><input type="number" step="any" className="short" aria-label={p.label} value={values[p.key]}
+              onChange={(e) => setValues({ ...values, [p.key]: e.target.value })} /></td>
+            <td><Basis value={p.basis} /><SourceNote input={p} /></td></tr>)}</tbody>
+        </table></div></section>;
+    })}
     <h3>Strategies that will be compared</h3>
     <ul className="list">{recipe.strategies.map((s) => <li key={s.id}><b>{s.name}</b>: {s.description}
       <small className="source-note">{Object.entries(s.levers).map(([k, v]) => `${recipe.levers.find((x) => x.key === k)?.label ?? k} = ${v}`).join(", ")}</small></li>)}</ul>
@@ -41,6 +52,8 @@ function Review({ job, onApprove, onDiscard, busy }) {
       </ul></details>
     <h3>Assumptions and what is left out</h3>
     <ul>{[...recipe.assumptions, ...recipe.limitations].map((a) => <li key={a}>{a}</li>)}</ul>
+    <h3>Review and approve</h3>
+    <p className="muted">Nothing runs until you approve. Approving opens this model in the Workbench.</p>
     <div className="row spaced">
       <Button icon={IoCheckmarkCircle} className="primary" disabled={busy} onClick={approve}>Approve and open</Button>
       <Button onClick={onDiscard}>Discard draft</Button>
@@ -91,6 +104,7 @@ export default function DesignStudio({ initialText, jobId, setJobId, onClose, on
       <div className="bar"><h2><IoSparkles aria-hidden="true" /> Design a simulation with AI</h2>
         <button type="button" ref={back} onClick={onClose}><IoArrowBackOutline aria-hidden="true" /><span>Return to chamber</span></button></div>
       <div className="content">
+        <Stepper stage={job?.status === "ready" ? 2 : job?.status === "working" ? 1 : 0} />
         {job?.status === "ready" ? <Review job={job} busy={busy} onDiscard={() => setJobId(null)}
           onApprove={async (values) => {
             const reply = await call(`/api/ai/design/${job.id}/approve`, { values });
