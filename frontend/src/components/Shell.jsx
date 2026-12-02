@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { IoAlbumsOutline, IoArchiveOutline, IoCubeOutline, IoFlaskOutline, IoHomeOutline, IoShieldCheckmarkOutline, IoSparkles, IoStatsChartOutline } from "react-icons/io5";
+import { IoAlbumsOutline, IoArchiveOutline, IoCubeOutline, IoFlaskOutline, IoHomeOutline, IoPeopleOutline, IoShieldCheckmarkOutline, IoSparkles, IoStatsChartOutline } from "react-icons/io5";
 import { api, count, errorText, format } from "../lib/api.js";
 import { color, linesSpec } from "../lib/charts.js";
 import { Button, Chart, Readout, Status, Table } from "./ui.jsx";
+import { useAuth } from "./Auth.jsx";
 import { Detail } from "./Observatory.jsx";
 import { Running } from "./ResultsSheet.jsx";
 
@@ -10,33 +11,24 @@ const NAV = [["home", "Home", IoHomeOutline], ["library", "Simulation Library", 
   ["workbench", "Workbench", IoCubeOutline], ["lab", "Experiment Lab", IoFlaskOutline], ["decisions", "Decision Intelligence", IoStatsChartOutline], ["audit", "Audit history", IoShieldCheckmarkOutline], ["saved", "Saved runs", IoArchiveOutline], ["studio", "Model Studio", IoSparkles]];
 
 export function NavRail({ page, onPage, online }) {
+  const { user, enabled, setupNeeded, signOut } = useAuth();
+  const admin = user?.role === "admin";
+  const items = [...NAV.filter(([id]) => id !== "audit" || !enabled || admin),
+    ...(setupNeeded || admin ? [["accounts", setupNeeded ? "Protect this instance" : "Accounts", IoPeopleOutline]] : [])];
   return (
     <nav id="rail" aria-label="Main">
       <b className="wordmark">REALITYSIM</b>
       <small className="eyebrow">Simulation intelligence</small>
-      <ul>{NAV.map(([id, label, Icon]) => <li key={id}>
+      <ul>{items.map(([id, label, Icon]) => <li key={id}>
         <button type="button" aria-current={page === id ? "page" : undefined} onClick={() => onPage(id)}><Icon aria-hidden="true" />{label}</button></li>)}</ul>
       <div className="rail-foot">
+        {user && <p className="who">{user.username}<br /><small>{user.role}</small> <button type="button" className="link" onClick={signOut}>Sign out</button></p>}
         <p role="status"><i className={`dot${online ? "" : " off"}`} aria-hidden="true" />Local instance<br /><b>{online ? "Ready" : "Reconnecting"}</b></p>
       </div>
     </nav>
   );
 }
 
-/** A small schematic of what each topic's 3D world shows. Drawn from shapes only, so it never implies any data. */
-const GLYPHS = {
-  grid: <><path d="M8 48h104M8 30h104M8 12h104M24 6v48M60 6v48M96 6v48" /><path className="hot" d="M24 48V30h36V12h36" /><circle className="dot" cx="96" cy="12" r="3.5" /></>,
-  shelves: <><path d="M10 14h100M10 30h100M10 46h100" /><path d="M24 14v32M44 14v32M64 14v32M84 14v32M104 14v32" /><rect className="dot" x="46" y="18" width="14" height="9" /><rect className="dot" x="86" y="34" width="14" height="9" /></>,
-  network: <><circle className="dot" cx="14" cy="14" r="5" /><circle className="dot" cx="14" cy="46" r="5" /><circle cx="52" cy="30" r="6" /><circle cx="90" cy="16" r="5" /><circle cx="90" cy="44" r="5" /><circle className="dot" cx="110" cy="30" r="4" /><path d="M19 15l28 13M19 45l28-13M58 28l27-11M58 32l27 11M95 17l11 10M95 43l11-10" /></>,
-  hub: <><circle cx="60" cy="30" r="7" className="dot" />{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i * Math.PI) / 4; return <g key={i}><path d={`M${60 + 9 * Math.cos(a)} ${30 + 9 * Math.sin(a)}L${60 + 24 * Math.cos(a)} ${30 + 24 * Math.sin(a)}`} /><circle cx={60 + 28 * Math.cos(a)} cy={30 + 28 * Math.sin(a)} r="3" /></g>; })}</>,
-  curve: <><path d="M8 50h104M8 10v40" /><path className="hot" d="M10 40C28 34 36 20 54 24S84 40 108 18" /><path d="M10 46C30 42 40 28 56 30S88 44 108 26M10 34C28 26 34 12 52 18S84 32 108 10" opacity=".5" /></>,
-  queue: <><rect x="8" y="22" width="22" height="16" className="dot" />{[44, 58, 72, 86, 100].map((x) => <circle key={x} cx={x} cy="30" r="5" />)}<path d="M32 30h8" className="hot" /></>,
-  bell: <><path d="M8 50h104M8 10v40" /><path className="hot" d="M10 48C30 46 40 12 58 12S86 46 108 48" /><path d="M10 12C40 12 70 24 108 44" opacity=".5" /></>,
-};
-const Glyph = ({ shape }) => <svg className="glyph" viewBox="0 0 120 60" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
-  {GLYPHS[shape] ?? <><path d="M60 8l5 14 14 5-14 5-5 14-5-14-14-5 14-5z" className="dot" /></>}</svg>;
-
-// Only the toy outbreak model is flagged: it is the one topic with no map and no real-world calibration.
 // The topic's own domain title says when it is a sample or a toy, so the frontend never names a domain.
 const kindOf = (catalog, s) => { const t = catalog.domains[s.domain] ?? ""; return /toy/i.test(t) ? "toy" : /sample/i.test(t) ? "sample" : null; };
 
@@ -115,6 +107,8 @@ function Convergence({ scenario, interim }) {
 
 /** The experiment control room: what will be tested, how the run is going, and why more runs were requested. */
 export function Lab({ scenario, config, watching, progress, interim, finished, running, onRun, onOpen }) {
+  const { user } = useAuth();
+  const viewer = user?.role === "viewer";
   const names = config.strategies.map((id) => scenario.strategies.find((s) => s.id === id)?.name ?? id);
   const p = progress?.progress;
   const rows = [["Strategies", `${names.length}: ${names.join(", ")}`], ["Maximum runs per strategy", count(config.max_runs)],
@@ -126,7 +120,7 @@ export function Lab({ scenario, config, watching, progress, interim, finished, r
       <p className="muted">{scenario.name}. Every strategy faces the same simulated conditions; runs continue until the results are stable or the budget is used.</p>
       <h2>Configuration</h2>
       <Readout rows={rows} />
-      <div className="row"><Button icon={IoFlaskOutline} className="primary" disabled={running} onClick={onRun}>{running ? "Running…" : "Run experiments"}</Button></div>
+      <div className="row"><Button icon={IoFlaskOutline} className="primary" disabled={running || viewer} title={viewer ? "Your role is read only" : undefined} onClick={onRun}>{running ? "Running…" : "Run experiments"}</Button></div>
       <h2>Live run</h2>
       {watching ? <>
         <Running id={watching} progress={progress} />
@@ -160,17 +154,19 @@ export function Decisions({ catalog, preferred, onReplay, onError }) {
   );
 }
 
-const ACTIONS = { "experiment.started": "Experiment started", "experiment.cancelled": "Experiment cancelled", "model.approved": "Model approved" };
+const ACTIONS = { "experiment.started": "Experiment started", "experiment.cancelled": "Experiment cancelled", "model.approved": "Model approved",
+  "auth.login": "Signed in", "auth.login_failed": "Failed sign-in", "user.created": "Account created", "user.updated": "Account changed" };
 
-/** Who did what and when. There are no accounts yet, so the actor is always the local instance. */
+/** Who did what and when. Entries name the signed-in person; before any account exists they name the local instance. */
 export function Audit({ onError }) {
+  const { enabled } = useAuth();
   const [rows, setRows] = useState(null);
   useEffect(() => { api("/api/audit?limit=500").then(setRows, (e) => onError(errorText(e))); }, []);
   return (
     <main className="page">
       <h1>Audit history</h1>
-      <p className="muted">A permanent record of decisions made through this app: experiments started or cancelled, and AI-designed models approved.
-        This is a single-user local instance with no sign-in, so every entry is attributed to the local instance.</p>
+      <p className="muted">A permanent record of decisions made through this app: experiments started or cancelled, AI-designed models approved,
+        and sign-ins and account changes. {enabled ? "Each entry names the person who did it." : "Sign-in is not set up yet, so entries are attributed to the local instance."}</p>
       {!rows ? <p className="muted">Loading</p> : rows.length === 0 ? <p className="muted">Nothing recorded yet.</p> :
         <Table head={["When", "Action", "What happened", "Actor"]} rows={rows.map((r) => [new Date(r.at).toLocaleString(),
           ACTIONS[r.action] ?? r.action, r.summary, r.actor])} />}

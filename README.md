@@ -155,7 +155,9 @@ uv venv --python 3.14 .venv && uv pip install -r requirements.txt
 ```
 
 Open <http://127.0.0.1:8000>. After the first time, only the last command is needed. `Ctrl+C` stops it.
-There is **no sign-in**: keep it on your own computer.
+Sign-in is **off until you create the first account** (Accounts page, "Protect this instance"): then every person needs a username and
+password, with roles viewer, analyst and admin, and an audit history that names who did what. Accounts are stored in the local database.
+Keep the server on your own computer or a network you trust: it has no HTTPS of its own, and passwords travel in plain text without it.
 
 ## Use it end to end
 
@@ -261,7 +263,7 @@ genetics or otherwise, or how to change it.
 
 | Risk | Protection | Still your job |
 |---|---|---|
-| Another website controls the app | Cross-site writes and live connections are rejected; local host names only | No sign-in: keep it local |
+| Another website controls the app | Cross-site writes and live connections are rejected; local host names only | Create accounts to require sign-in; keep it off the open internet |
 | Web pages try to run something | Design uses web search only by default; recipes are data, never code | Check the inputs |
 | AI changes things on its own | Only a short viewing/playback list runs without confirmation | Read the card |
 | Invented sources | Citations must match a retrieved page | Open the link |
@@ -301,5 +303,5 @@ downloading.
 **Speed (older measurement, before timed changes were added):** on a 10-core Mac, 100,000 runs per plan took 9 to
 53 s for four topics and about 7.5 minutes for fleet.
 
-**Not built:** sign-in or multiple users, real maps or traffic data, a distributed job queue, WebGPU, AI-written
+**Not built:** single sign-on, password recovery by email, HTTPS, per-workspace data separation, real maps or traffic data, a distributed job queue, WebGPU, AI-written
 Python models, cloud hosting. Docker (`docker compose up --build`) and PostgreSQL are untested.

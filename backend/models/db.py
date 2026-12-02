@@ -42,6 +42,24 @@ class AuditEvent(Base):
     detail: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(10))  # viewer | analyst | admin
+    disabled: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LoginSession(Base):
+    """Only a hash of the cookie token is stored, so a copy of the database cannot be used to sign in."""
+    __tablename__ = "login_sessions"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 def make_session_factory(url: str | None = None):
     url = url or os.environ.get("DATABASE_URL") or \
         f"sqlite:///{Path(__file__).resolve().parents[2] / 'data' / 'realitysim.db'}"

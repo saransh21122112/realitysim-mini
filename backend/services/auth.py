@@ -1,0 +1,99 @@
+"""Local username and password sign-in. Standard library only: scrypt hashes, random session tokens."""
+import hashlib
+import hmac
+import secrets
+import time
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import delete, func, select
+
+from ..models.db import LoginSession, User
+
+ROLES = ("viewer", "analyst", "admin")
+RANK = {role: i for i, role in enumerate(ROLES)}
+COOKIE = "rs_session"
+SESSION_HOURS = 12
+_N, _R, _P = 2 ** 14, 8, 1
+_DUMMY = None
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode(), salt=salt, n=_N, r=_R, p=_P, dklen=32)
+    return f"scrypt${_N}${_R}${_P}${salt.hex()}${digest.hex()}"
+
+
+def verify_password(password: str, stored: str | None) -> bool:
+    """Always does the same work, so a missing user cannot be told apart from a wrong password by timing."""
+    global _DUMMY
+    _DUMMY = _DUMMY or hash_password("not-a-real-password")
+    try:
+        _, n, r, p, salt, digest = (stored or _DUMMY).split("$")
+        got = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=int(n), r=int(r), p=int(p), dklen=32)
+        return hmac.compare_digest(got, bytes.fromhex(digest)) and stored is not None
+    except (ValueError, TypeError):
+        return False
+
+
+def needed_role(method: str, path: str) -> str:
+    """Admin: accounts and audit history. Analyst: anything that changes or starts something. Viewer: reading."""
+    if path.startswith("/api/users") or path == "/api/audit":
+        return "admin"
+    return "viewer" if method in ("GET", "HEAD") else "analyst"
+
+
+def has_users(sessions) -> bool:
+    with sessions() as s:
+        return bool(s.scalar(select(func.count()).select_from(User)))
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def start_session(sessions, user_id: int) -> str:
+    token = secrets.token_urlsafe(32)
+    with sessions.begin() as s:
+        s.execute(delete(LoginSession).where(LoginSession.expires_at < datetime.now(timezone.utc)))
+        s.add(LoginSession(token_hash=_hash(token), user_id=user_id,
+                           expires_at=datetime.now(timezone.utc) + timedelta(hours=SESSION_HOURS)))
+    return token
+
+
+def end_session(sessions, token: str | None) -> None:
+    if token:
+        with sessions.begin() as s:
+            s.execute(delete(LoginSession).where(LoginSession.token_hash == _hash(token)))
+
+
+def user_for(sessions, token: str | None) -> dict | None:
+    if not token:
+        return None
+    with sessions() as s:
+        row = s.get(LoginSession, _hash(token))
+        if not row or row.expires_at.replace(tzinfo=row.expires_at.tzinfo or timezone.utc) < datetime.now(timezone.utc):
+            return None
+        user = s.get(User, row.user_id)
+    if not user or user.disabled:
+        return None
+    return {"id": user.id, "username": user.username, "role": user.role}
+
+
+class Throttle:
+    """Five wrong passwords in five minutes lock that username for the rest of the window (per process, in memory)."""
+    def __init__(self, limit=5, window=300):
+        self.limit, self.window, self.failures = limit, window, {}
+
+    def _recent(self, name):
+        now = time.monotonic()
+        self.failures[name] = [t for t in self.failures.get(name, []) if now - t < self.window]
+        return self.failures[name]
+
+    def locked(self, name) -> bool:
+        return len(self._recent(name)) >= self.limit
+
+    def fail(self, name) -> None:
+        self._recent(name).append(time.monotonic())
+
+    def clear(self, name) -> None:
+        self.failures.pop(name, None)
