@@ -12,17 +12,17 @@ OUT = Path(__file__).parent
 NODES = {
     "navrail": ("Nav rail", "Shell.jsx", 0, 0), "home": ("Home", "Shell.jsx", 1, 0), "library": ("Library", "Shell.jsx", 2, 0),
     "workbench": ("Workbench", "docked panels · App.jsx", 3, 0), "results": ("Results report", "Results.jsx", 4, 0),
-    "studio": ("Model Studio", "DesignStudio.jsx", 5, 0), "lab": ("Experiment Lab", "Shell.jsx", 6, 0), "decisions": ("Decision Intelligence", "Shell.jsx", 7, 0),
+    "studio": ("Model Studio", "DesignStudio.jsx", 5, 0), "lab": ("Experiment Lab", "Shell.jsx", 6, 0), "decisions": ("Decision Intelligence", "Shell.jsx", 7, 0), "audit": ("Audit history", "Shell.jsx", 8, 0),
     "chamber": ("Chamber + World", "Three.js, mounted once", 0, 1), "live": ("LiveLink", "live.js", 1, 1),
     "charts": ("Charts", "charts.js", 2, 1), "report": ("Decision brief", "report.js", 3, 1),
     "api": ("API client", "api.js", 4, 1), "progress": ("Progress", "useProgress.js", 5, 1),
     "ws": ("WS /ws/live", "live frames", 1, 2), "rest": ("REST /api", "scenarios · experiments", 4, 2),
     "xws": ("WS /ws/experiments", "progress", 5, 2),
-    "engine": ("Simulation engine", "unchanged", 1, 3), "runner": ("Experiment runner", "Monte Carlo workers", 4, 3),
+    "engine": ("Simulation engine", "unchanged", 1, 3), "runner": ("Experiment runner", "Monte Carlo workers", 4, 3), "auditdb": ("Audit log", "audit_events table", 5, 3),
     "domains": ("Domains", "3 topic packages", 2, 3),
 }
 EDGES = [("navrail", "home"), ("home", "api"), ("library", "api"), ("workbench", "chamber"), ("workbench", "live"),
-         ("results", "charts"), ("results", "report"), ("results", "api"), ("studio", "api"), ("lab", "api"), ("decisions", "api"), ("decisions", "charts"), ("decisions", "report"), ("lab", "progress"), ("live", "ws"), ("api", "rest"),
+         ("results", "charts"), ("results", "report"), ("results", "api"), ("studio", "api"), ("lab", "api"), ("decisions", "api"), ("audit", "api"), ("rest", "auditdb"), ("decisions", "charts"), ("decisions", "report"), ("lab", "progress"), ("live", "ws"), ("api", "rest"),
          ("progress", "xws"), ("ws", "engine"), ("rest", "runner"), ("runner", "engine"), ("domains", "engine")]
 
 PHASES = [
@@ -190,7 +190,7 @@ PHASES = [
          checked=["A Delivery run showed checkpoints at 1,000 and 10,000 runs, an estimates table and a flat convergence chart", "Click-to-select on 4 of 4 moving vehicles; drag did not select", "Node tests: 20 of 20 pass"],
          open_=["Worker utilization: the server reports the worker count only", "Sensitivity analysis: the model does not compute one", "Places cannot be selected by clicking in 3D, only from the explorer",
                 "Delivery shows no “Measures over time” chart because it reports no gauges"]),
-    dict(slug="phase-13-library-previews", n="13", title="Library previews and honest tags", pr="pending", date="2026-12-02",
+    dict(slug="phase-13-library-previews", n="13", title="Library previews and honest tags", pr="#14", date="2026-12-02",
          summary="Each simulation card in the library now shows a small schematic of its 3D world and says plainly whether it is implemented, a sample, or AI-designed.",
          built=["A schematic per topic: a street grid with a route for delivery, shelving for the warehouse, a supplier network, depot spokes for the fleet, a forecast curve for demand, a queue for support, and an outbreak curve.",
                 "AI-designed models get a neutral spark glyph, because their world is built from their own recipe.",
@@ -203,6 +203,22 @@ PHASES = [
          files=["frontend/src/components/Shell.jsx", "frontend/src/shell.css", "simulation_engine/base.py", "tests/test_previews.py"],
          checked=["All nine library cards show a glyph and the right tag", "Backend tests: 182 of 182 pass, including the guard that keeps domain names out of the frontend", "Light theme", "Node tests: 20 of 20 pass"],
          open_=["Schematics are static drawings, not live thumbnails of the 3D scene", "No future-domain cards: there is no roadmap data to show, and inventing one would be misleading", "Dark theme not re-checked after the glyphs were added"]),
+    dict(slug="phase-14-audit-history", n="14", title="Audit history (Release 3 begins)", pr="pending", date="2026-12-02",
+         summary="The app now keeps a permanent record of the decisions people make through it, and shows it in a new page. It is the first piece of the enterprise release.",
+         built=["A new append-only audit table. The server records when an experiment is started or cancelled, and when an AI-designed model is approved, with a plain-language summary and the settings involved.",
+                "A rejected request (an unknown scenario, a missing experiment) leaves no record.",
+                "A new endpoint, GET /api/audit, newest first.",
+                "An Audit history page in the navigation rail.",
+                "Three backend tests, including the approval record, and the full suite stays green (184 passed)."],
+         why=["Enterprise users need to answer “who decided this, and when?”. Approving an AI model and starting a long experiment are exactly those decisions.",
+              "It needs no product decision, and it is the foundation for roles and sign-in later."],
+         impact=["The server gains one table, one small recorder and one endpoint, and three existing endpoints write to it. The browser gains one page.",
+                 "There are no accounts yet, so every entry names the local instance. Real attribution needs sign-in, which is the next step."],
+         new=["audit", "auditdb"], changed=["rest"],
+         files=["backend/models/db.py", "backend/services/audit.py", "backend/api/routes.py", "tests/test_audit.py", "tests/test_ai.py", "frontend/src/components/Shell.jsx"],
+         checked=["Started and cancelled a run from the Lab and saw both entries, newest first", "Backend tests: 184 of 184 pass", "Frontend tests: 20 of 20 pass"],
+         open_=["No sign-in or roles: nothing says which person acted", "Experiment completion is not recorded, only the human actions",
+                "The audit table is never pruned, and there is no export", "Existing databases get the new table on the next start; no past events are back-filled"]),
 ]
 
 CSS = """
@@ -227,7 +243,7 @@ code{background:#0b0f17;border:1px solid var(--line);border-radius:4px;padding:1
 """
 
 LANES = ["Browser interface", "Live scene and libraries", "Network", "Server"]
-W, H, BW, BH = 1270, 520, 140, 52
+W, H, BW, BH = 1425, 520, 140, 52
 
 
 def pos(i):

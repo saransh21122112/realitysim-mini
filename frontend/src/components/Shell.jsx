@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { IoAlbumsOutline, IoArchiveOutline, IoCubeOutline, IoFlaskOutline, IoHomeOutline, IoSparkles, IoStatsChartOutline } from "react-icons/io5";
+import { IoAlbumsOutline, IoArchiveOutline, IoCubeOutline, IoFlaskOutline, IoHomeOutline, IoShieldCheckmarkOutline, IoSparkles, IoStatsChartOutline } from "react-icons/io5";
 import { api, count, errorText, format } from "../lib/api.js";
 import { color, linesSpec } from "../lib/charts.js";
 import { Button, Chart, Readout, Status, Table } from "./ui.jsx";
@@ -7,7 +7,7 @@ import { Detail } from "./Observatory.jsx";
 import { Running } from "./ResultsSheet.jsx";
 
 const NAV = [["home", "Home", IoHomeOutline], ["library", "Simulation Library", IoAlbumsOutline],
-  ["workbench", "Workbench", IoCubeOutline], ["lab", "Experiment Lab", IoFlaskOutline], ["decisions", "Decision Intelligence", IoStatsChartOutline], ["saved", "Saved runs", IoArchiveOutline], ["studio", "Model Studio", IoSparkles]];
+  ["workbench", "Workbench", IoCubeOutline], ["lab", "Experiment Lab", IoFlaskOutline], ["decisions", "Decision Intelligence", IoStatsChartOutline], ["audit", "Audit history", IoShieldCheckmarkOutline], ["saved", "Saved runs", IoArchiveOutline], ["studio", "Model Studio", IoSparkles]];
 
 export function NavRail({ page, onPage, online }) {
   return (
@@ -156,6 +156,24 @@ export function Decisions({ catalog, preferred, onReplay, onError }) {
           <select className="auto" aria-label="Saved experiment" value={id ?? ""} onChange={(e) => setId(e.target.value)}>
             {list.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
         {id && <Detail key={id} catalog={catalog} id={id} onReplay={onReplay} onError={onError} />}</>}
+    </main>
+  );
+}
+
+const ACTIONS = { "experiment.started": "Experiment started", "experiment.cancelled": "Experiment cancelled", "model.approved": "Model approved" };
+
+/** Who did what and when. There are no accounts yet, so the actor is always the local instance. */
+export function Audit({ onError }) {
+  const [rows, setRows] = useState(null);
+  useEffect(() => { api("/api/audit?limit=500").then(setRows, (e) => onError(errorText(e))); }, []);
+  return (
+    <main className="page">
+      <h1>Audit history</h1>
+      <p className="muted">A permanent record of decisions made through this app: experiments started or cancelled, and AI-designed models approved.
+        This is a single-user local instance with no sign-in, so every entry is attributed to the local instance.</p>
+      {!rows ? <p className="muted">Loading</p> : rows.length === 0 ? <p className="muted">Nothing recorded yet.</p> :
+        <Table head={["When", "Action", "What happened", "Actor"]} rows={rows.map((r) => [new Date(r.at).toLocaleString(),
+          ACTIONS[r.action] ?? r.action, r.summary, r.actor])} />}
     </main>
   );
 }
