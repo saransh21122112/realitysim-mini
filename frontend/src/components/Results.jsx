@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { IoCubeOutline, IoDownloadOutline, IoTrophyOutline } from "react-icons/io5";
 import { count, format, seconds } from "../lib/api.js";
 import { color, diagnosticSpec, histogramSpec, intervalSpec } from "../lib/charts.js";
+import { reportMarkdown } from "../lib/report.js";
 import SourceList from "./Sources.jsx";
 import { Button, Chart, Decision, Stat, Status, Table } from "./ui.jsx";
 
@@ -39,7 +40,10 @@ export default function Results({ scenario, experiment, onReplay }) {
     <div className="row">
       <Button icon={IoCubeOutline} className="primary" onClick={() => onReplay(experiment)}>Open in chamber</Button>
       <a className="button" href={`/api/experiments/${experiment.id}`} download="experiment.json"><IoDownloadOutline aria-hidden="true" />Download JSON</a>
+      <a className="button" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(reportMarkdown(scenario, experiment))}`}
+        download={`decision-brief-${experiment.id}.md`}><IoDownloadOutline aria-hidden="true" />Export decision brief</a>
     </div>
+    <p className="muted small">Simulated estimates from the model's assumptions, not verified real-world outcomes.</p>
     {experiment.config.events?.length > 0 && <p>Timed changes: {experiment.config.events.map((e) =>
       `${scenario.interventions.find((i) => i.id === e.type)?.label ?? e.type} = ${e.value} at ${e.t}`).join("; ")}</p>}
   </>;
