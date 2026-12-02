@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { IoCubeOutline, IoClose, IoFlashOutline, IoGitBranchOutline, IoGitCompareOutline } from "react-icons/io5";
+import { branchTree } from "../lib/branches.js";
 import SourceList from "./Sources.jsx";
 import { Button, Segmented, Sheet } from "./ui.jsx";
 
@@ -50,9 +51,10 @@ function WhatIf({ options, branches, active, comparing, onBranch, onOpenBranch, 
     </div>
     <Button icon={IoGitBranchOutline} onClick={() => onBranch(options[index]?.id, Number(amount), from)}>Create branch</Button>
     <h3>Branches</h3>
-    <ul id="branches" className="list">{branches.map((b, i) => <li key={b.name} className="branch">
-      <button type="button" aria-pressed={i === active} onClick={() => onOpenBranch(i)}>{b.name}</button>
-      {i > 0 && <Button icon={IoClose} aria-label={`Delete branch ${b.name}`} onClick={() => onRemoveBranch(i)} />}</li>)}</ul>
+    <ul id="branches" className="list tree">{branchTree(branches).map((r) => <li key={r.name} className="branch" style={{ "--depth": r.depth }}>
+      <button type="button" aria-pressed={r.index === active} onClick={() => onOpenBranch(r.index)}>
+        <b>{r.name}</b>{r.parent !== null && <small>from {branches[r.parent].name}</small>}</button>
+      {r.index > 0 && <Button icon={IoClose} aria-label={`Delete branch ${r.name}`} onClick={() => onRemoveBranch(r.index)} />}</li>)}</ul>
     <label>Runs per branch<input type="number" min="100" max="100000" step="100" aria-label="Runs per branch" value={runs}
       onChange={(e) => setRuns(e.target.value)} /></label>
     <Button icon={IoGitCompareOutline} className="primary block" disabled={branches.length < 2 || comparing}
