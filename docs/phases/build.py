@@ -150,7 +150,7 @@ PHASES = [
          files=["frontend/src/components/Shell.jsx", "frontend/src/components/ResultsSheet.jsx", "frontend/src/App.jsx"],
          checked=["Started a Delivery run from the Lab page and saw live numbers, the checkpoint and the reason", "The last result showed “No qualifying strategy”", "Node tests: 20 of 20 pass"],
          open_=["No convergence plot and no per-strategy estimates during the run, because the server does not stream them", "Only checked on Delivery, dark theme"]),
-    dict(slug="phase-10-decision-intelligence", n="10", title="Decision Intelligence page", pr="pending", date="2026-12-02",
+    dict(slug="phase-10-decision-intelligence", n="10", title="Decision Intelligence page", pr="#10", date="2026-12-02",
          summary="The full analysis of a saved experiment is now a page in the app, not a pop-up, so a result can be read, compared and exported the way a report is.",
          built=["A Decision Intelligence entry in the navigation rail.",
                 "A picker for any saved experiment, then the whole analysis below it: executive outcome, ranking, comparison table with 95% intervals, the cost and success trade-off chart, distributions, failure and risk figures, the adaptive controller log, assumptions and limitations.",
@@ -164,6 +164,18 @@ PHASES = [
          files=["frontend/src/components/Shell.jsx", "frontend/src/components/Observatory.jsx", "frontend/src/App.jsx", "frontend/src/shell.css"],
          checked=["Opened the page, picked the latest saved experiment and saw every section and the trade-off chart", "Node tests: 20 of 20 pass"],
          open_=["No sensitivity analysis: the model does not produce one", "Only checked on Delivery, dark theme"]),
+    dict(slug="phase-11-selection-ring", n="11", title="Selection ring in the 3D world", pr="pending", date="2026-12-02",
+         summary="The object you select now has a glowing ring on the ground beneath it, so you can find it in a busy scene without reading labels.",
+         built=["A flat cyan ring that follows the selected place or moving unit every frame, drawn over buildings so it is never hidden.",
+                "Places get a larger ring than vehicles.",
+                "The ring is removed when the selection is cleared, and rebuilt with the world when the scenario changes."],
+         why=["Phase 8 let you select an object, but in a city of hundreds of buildings its label alone was easy to lose.",
+              "The brief asks for selected-object highlighting in the 3D view."],
+         impact=["A small addition inside the 3D World class, driven by the same selection the explorer and inspector already share. No new request, no server change, no new dependency."],
+         new=[], changed=["chamber"],
+         files=["frontend/src/three/world.js"],
+         checked=["Ring around a selected warehouse", "Ring at a moving vehicle's position, following it as the simulation plays", "Node tests: 20 of 20 pass"],
+         open_=["The vehicle's label can cover part of its ring", "Clicking an object in 3D is still not confirmed in the headless browser (see phase 8)", "Only checked on Delivery, dark theme"]),
 ]
 
 CSS = """
