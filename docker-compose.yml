@@ -2,7 +2,11 @@ services:
   app:
     build: .
     ports:
-      - "127.0.0.1:8000:8000"   # no authentication: keep it on this machine only
+      - "127.0.0.1:8000:8000"   # reachable from this machine only; put a TLS proxy in front before exposing it (see README)
+    # Optional: REALITYSIM_TURSO_URL / REALITYSIM_TURSO_TOKEN in .env switch the data to Turso. Without them data lives in the volume.
+    env_file:
+      - path: .env
+        required: false
     volumes:
       - realitysim-data:/app/data
     restart: unless-stopped
