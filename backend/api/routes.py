@@ -14,7 +14,7 @@ from simulation_engine.scenario_generator import EVAL, apply_preset, rng_for
 
 from ..models.db import AuditEvent, Experiment
 from ..llm.providers import ProviderError, get_provider, load_config
-from ..schemas.experiment import ApproveIn, ChatIn, CommandIn, DesignIn, ExperimentIn
+from ..schemas.experiment import ApproveIn, ChatIn, CommandIn, DesignIn, ExperimentIn, RenameIn
 from ..services.command import interpret
 from ..services import auth as auth_service
 from ..services import diagnostics
@@ -131,6 +131,37 @@ def get_experiment(experiment_id: str, request: Request):
     e = load(request, experiment_id)
     return {**row_summary(e), "config": e.config, "results": e.results, "error": e.error,
             "live": request.app.state.runner.snapshot(experiment_id), "disclaimer": DISCLAIMER}
+
+
+@router.patch("/api/experiments/{experiment_id}")
+def rename_experiment(experiment_id: str, body: RenameIn, request: Request):
+    name = body.name.strip()
+    if not name:
+        invalid([{"field": "name", "message": "Give the experiment a name"}])
+    with request.app.state.sessions.begin() as s:
+        row = s.get(Experiment, experiment_id)
+        if not row:
+            raise HTTPException(404, "Experiment not found")
+        old, row.name = row.name, name
+    record(request.app.state.sessions, "experiment.renamed", experiment_id, f"Renamed experiment “{old}” to “{name}”",
+           {"from": old, "to": name}, actor=who(request))
+    return {"id": experiment_id, "name": name}
+
+
+@router.delete("/api/experiments/{experiment_id}")
+def delete_experiment(experiment_id: str, request: Request):
+    """Permanent. A queued or running experiment must be cancelled first, so a worker is never writing to a deleted row."""
+    with request.app.state.sessions.begin() as s:
+        row = s.get(Experiment, experiment_id)
+        if not row:
+            raise HTTPException(404, "Experiment not found")
+        if row.status in ACTIVE or experiment_id in request.app.state.runner.cancels:
+            raise HTTPException(409, "Cancel this experiment before deleting it")
+        name, scenario_id, runs = row.name, row.scenario_id, row.total_runs
+        s.delete(row)
+    record(request.app.state.sessions, "experiment.deleted", experiment_id, f"Deleted experiment “{name}”",
+           {"scenario_id": scenario_id, "strategy_runs": runs}, actor=who(request))
+    return {"deleted": True}
 
 
 @router.post("/api/experiments/{experiment_id}/cancel")
