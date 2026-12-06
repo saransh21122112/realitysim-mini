@@ -4,10 +4,30 @@ import { api, count, errorText, format, seconds } from "../lib/api.js";
 import { color, intervalSpec } from "../lib/charts.js";
 import { Button, Chart, Stat, Status, Table } from "./ui.jsx";
 import Results from "./Results.jsx";
+import { useAuth } from "./Auth.jsx";
+
+/** Rename in place; delete in two clicks. Deleting is permanent and admin-only once sign-in is on. */
+function RowActions({ e, onChanged, onError }) {
+  const { user, enabled } = useAuth();
+  const [mode, setMode] = useState(null); // null | "rename" | "confirm"
+  const [name, setName] = useState(e.name);
+  const canRename = !enabled || user?.role !== "viewer", canDelete = !enabled || user?.role === "admin";
+  const active = e.status === "queued" || e.status === "running";
+  const run = (fn) => async () => { try { await fn(); setMode(null); onChanged(); } catch (err) { onError(errorText(err)); } };
+  if (mode === "rename") return <form className="row" onSubmit={(ev) => { ev.preventDefault(); run(() => api(`/api/experiments/${e.id}`, { method: "PATCH", body: { name } }))(); }}>
+    <input aria-label="New name" className="auto" value={name} maxLength={120} autoFocus onChange={(ev) => setName(ev.target.value)} />
+    <Button type="submit" className="primary" disabled={!name.trim()}>Save</Button><Button onClick={() => setMode(null)}>Cancel</Button></form>;
+  if (mode === "confirm") return <span className="row">Delete “{e.name}” for good?
+    <Button className="danger" onClick={run(() => api(`/api/experiments/${e.id}`, { method: "DELETE" }))}>Delete</Button><Button onClick={() => setMode(null)}>Keep</Button></span>;
+  return <span className="row">
+    {canRename && <Button onClick={() => { setName(e.name); setMode("rename"); }}>Rename</Button>}
+    {canDelete && <Button disabled={active} title={active ? "Cancel it first" : undefined} onClick={() => setMode("confirm")}>Delete</Button>}</span>;
+}
 
 function History({ catalog, onShow, onError }) {
   const [data, setData] = useState(null);
-  useEffect(() => { Promise.all([api("/api/dashboard"), api("/api/experiments")]).then(setData, (e) => onError(errorText(e))); }, []);
+  const load = () => Promise.all([api("/api/dashboard"), api("/api/experiments")]).then(setData, (e) => onError(errorText(e)));
+  useEffect(() => { load(); }, []);
   if (!data) return <p className="muted">Loading</p>;
   const [dash, rows] = data;
   const latest = dash.latest.find((e) => e.best && e.best.acceptable !== false && e.status !== "cancelled");
@@ -20,10 +40,10 @@ function History({ catalog, onShow, onError }) {
     </div>
     <h2>Saved experiments</h2>
     {rows.length === 0 ? <p className="muted">Nothing saved yet.</p> :
-      <Table head={["Experiment", "Scenario", "Branch", "Status", "Runs per strategy", "Winner", "Success"]}
+      <Table head={["Experiment", "Scenario", "Branch", "Status", "Runs per strategy", "Winner", "Success", ""]}
         rows={rows.map((e) => [<Button onClick={() => onShow(e.id)}>{e.name}</Button>, catalog.byId[e.scenario_id]?.name ?? e.scenario_id,
           e.branch || "–", <Status value={e.status} />, count(e.runs_per_strategy), e.best?.name ?? "–",
-          e.best?.success != null ? format(e.best.success, { unit: "%" }) : "–"])} />}
+          e.best?.success != null ? format(e.best.success, { unit: "%" }) : "–", <RowActions key={e.id} e={e} onChanged={load} onError={onError} />])} />}
   </>;
 }
 
