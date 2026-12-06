@@ -80,27 +80,34 @@ def user_for(sessions, token: str | None) -> dict | None:
 
 
 class Throttle:
-    """Five wrong passwords in five minutes lock that username until the oldest of them is five minutes old. Stored in the
-    database, so restarting the server does not reset it."""
+    """Five attempts in five minutes, then locked. The attempt is recorded BEFORE the password is checked and counted afterwards,
+    so a burst of simultaneous guesses cannot all slip past a check made before any of them was counted. A correct password
+    clears the record. Stored in the database, so a restart does not reset it.
+
+    Keys are namespaced by the caller ("login:" or "password:"), so attacker-chosen usernames cannot collide with another counter."""
     def __init__(self, sessions, limit=5, window=300):
         self.sessions, self.limit, self.window = sessions, limit, timedelta(seconds=window)
 
     def _since(self):
         return datetime.now(timezone.utc) - self.window
 
-    def locked(self, name) -> bool:
-        with self.sessions() as s:
-            n = s.scalar(select(func.count()).select_from(LoginFailure).where(LoginFailure.username == name[:60], LoginFailure.at > self._since()))
-        return n >= self.limit
-
-    def fail(self, name) -> None:
+    def attempt(self, key: str) -> bool:
+        """Record one attempt. Returns False (and records nothing) when the key is already over its limit."""
+        key = key[:120]
         with self.sessions.begin() as s:
             s.execute(delete(LoginFailure).where(LoginFailure.at < self._since()))
-            s.add(LoginFailure(username=name[:60]))
+            row = LoginFailure(username=key)
+            s.add(row)
+            s.flush()
+            n = s.scalar(select(func.count()).select_from(LoginFailure).where(LoginFailure.username == key, LoginFailure.at > self._since()))
+            if n > self.limit:
+                s.delete(row)
+                return False
+        return True
 
-    def clear(self, name) -> None:
+    def clear(self, key: str) -> None:
         with self.sessions.begin() as s:
-            s.execute(delete(LoginFailure).where(LoginFailure.username == name[:60]))
+            s.execute(delete(LoginFailure).where(LoginFailure.username == key[:120]))
 
 
 def over_https(request) -> bool:

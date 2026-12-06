@@ -170,3 +170,23 @@ def test_a_second_process_on_the_same_database_does_not_stay_open(tmp_path):
         setup_admin(first)                                       # the first process creates it
         assert TestClient(second.app).get("/api/scenarios").status_code == 401  # the second one must notice
         assert TestClient(second.app).post("/api/users", json={"username": "eve", "password": PW, "role": "admin"}).status_code == 401
+
+
+def test_a_burst_of_simultaneous_guesses_cannot_beat_the_limit(client):
+    from concurrent.futures import ThreadPoolExecutor
+    setup_admin(client)
+    def guess(_):
+        return TestClient(client.app).post("/api/auth/login", json={"username": "ada", "password": "wrong"}).status_code
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        codes = list(pool.map(guess, range(24)))
+    assert codes.count(401) <= 5 and codes.count(429) >= 19
+    assert TestClient(client.app).post("/api/auth/login", json={"username": "ada", "password": PW}).status_code == 429
+
+
+def test_one_person_cannot_lock_another_out_of_changing_their_password(client):
+    setup_admin(client)
+    attacker = TestClient(client.app)
+    for _ in range(6):  # "pw:ada" is not a real username, but the login endpoint accepts any text
+        attacker.post("/api/auth/login", json={"username": "password:ada", "password": "x"})
+    assert client.post("/api/auth/password", json={"current": "nope", "new": "z" * 12}).status_code == 403  # still a password error, not 429
+    assert client.post("/api/auth/password", json={"current": PW, "new": "a different one"}).status_code == 200

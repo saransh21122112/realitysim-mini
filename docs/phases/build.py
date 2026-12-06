@@ -255,7 +255,7 @@ PHASES = [
                 "The login lockout now lives in the database, so restarting the server no longer resets it.",
                 "Secure cookies behind an HTTPS proxy: with TRUST_PROXY=1 the cookie is marked Secure when the proxy reports HTTPS; otherwise the header is ignored so it cannot be faked.",
                 "Security review finding fixed: while sign-in was off, the accounts endpoint was open and could be used to plant an admin. It is now refused until setup creates the first account (PR #18).",
-                "A second server process sharing the database no longer stays open after the first account is created. The README explains Turso and running behind Caddy for HTTPS. Backend tests: 200 pass."],
+                "A second server process sharing the database no longer stays open after the first account is created. A follow-up fixed two review findings: the lockout now counts an attempt before checking the password, so simultaneous guesses cannot beat it, and each counter has its own namespace so one person cannot lock another out of changing a password. The README explains Turso and running behind Caddy for HTTPS. Backend tests: 200 pass."],
          why=["A hosted database lets the data outlive one machine and is the step towards several people sharing one instance.",
               "Each gap was something a real user would hit: forgetting a password, restarting to dodge a lockout, or running behind HTTPS."],
          impact=["The database layer chooses its target in one function (explicit URL, DATABASE_URL, Turso, local file). Nothing above it changes: the same tables and queries run on either.",
