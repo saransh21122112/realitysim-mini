@@ -46,6 +46,7 @@ class SupportQueueScenario(Scenario):
     ]
 
     order = 1
+    preview = "queue"
     visuals = {'scenery': 'none', 'nodes': {'customer': {'shape': 'orb', 'color': '#e6eefc'}, 'facility': {'shape': 'block', 'color': '#22c1b5'}}, 'movers': {'ticket': {'shape': 'dart', 'color': '#ff5fd2', 'idle': 'hide'}}, 'props': [
         {'type': 'line', 'label': 'Tickets waiting', 'gauge': 'Waiting tickets', 'unit': 'ticket', 'at': 'DESK', 'offset': [-9, 5], 'color': '#ff5fd2', 'shape': 'person'},
         {'type': 'slots', 'label': 'Agents', 'gauge': 'Busy agents', 'unit': 'agent', 'at': 'DESK', 'offset': [3, 7], 'capacity': 'agents', 'color': '#22c1b5'},

@@ -80,6 +80,7 @@ class FleetScenario(Scenario):
         Intervention("weather", "Bad weather severity", 0, 1, 0.6, effect="rain"),
     )
     order = 4
+    preview = "hub"
     visuals = {'scenery': 'none', 'nodes': {'warehouse': {'shape': 'hall', 'color': '#3d8bff'}, 'supplier': {'shape': 'towers', 'color': '#a67cff'}, 'facility': {'shape': 'block', 'color': '#22c1b5'}, 'customer': {'shape': 'beacon', 'color': '#e6eefc'}}, 'movers': {'vehicle': {'shape': 'truck', 'color': '#ffd60a', 'idle': 'stay'}}, 'props': [
         {'type': 'line', 'label': 'Jobs waiting', 'gauge': 'Jobs waiting', 'unit': 'job', 'at': 'DEPOT', 'offset': [-13, 14], 'color': '#ff5fd2'},
         {'type': 'slots', 'label': 'Workshop bays', 'gauge': 'Bays in use', 'unit': 'bay', 'at': 'SHOP', 'offset': [11, 1], 'capacity': 'maintenance_bays', 'color': '#ffd60a'},

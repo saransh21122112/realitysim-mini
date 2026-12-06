@@ -12,10 +12,14 @@ from simulation_engine.monte_carlo import world
 from simulation_engine.recipe import Recipe
 from simulation_engine.scenario_generator import EVAL, apply_preset, rng_for
 
-from ..models.db import Experiment
+from ..models.db import AuditEvent, Experiment
 from ..llm.providers import ProviderError, get_provider, load_config
-from ..schemas.experiment import ApproveIn, ChatIn, CommandIn, DesignIn, ExperimentIn
+from ..schemas.experiment import ApproveIn, ChatIn, CommandIn, DesignIn, ExperimentIn, RenameIn
 from ..services.command import interpret
+from ..services import auth as auth_service
+from ..services import diagnostics
+from ..services.audit import record
+from .auth import who
 from ..services.computer import build_context
 from ..services.live import serve_live
 from ..services.runner import ACTIVE
@@ -107,6 +111,9 @@ def create_experiment(body: ExperimentIn, request: Request):
     name = body.name.strip() or f"{scenario.name} #{experiment_id[:4]}"
     with request.app.state.sessions.begin() as s:
         s.add(Experiment(id=experiment_id, name=name, scenario_id=scenario.id, status="queued", config=config))
+    record(request.app.state.sessions, "experiment.started", experiment_id,
+           f"Started experiment “{name}”: {len(strategies)} strategies, up to {body.max_runs:,} runs each",
+           {"scenario_id": scenario.id, "strategies": strategies, "max_runs": body.max_runs, "limits": config.get("limits")}, actor=who(request))
     runner.submit(experiment_id, {**config, "preset": None})
     return {"id": experiment_id}
 
@@ -126,11 +133,43 @@ def get_experiment(experiment_id: str, request: Request):
             "live": request.app.state.runner.snapshot(experiment_id), "disclaimer": DISCLAIMER}
 
 
+@router.patch("/api/experiments/{experiment_id}")
+def rename_experiment(experiment_id: str, body: RenameIn, request: Request):
+    name = body.name.strip()
+    if not name:
+        invalid([{"field": "name", "message": "Give the experiment a name"}])
+    with request.app.state.sessions.begin() as s:
+        row = s.get(Experiment, experiment_id)
+        if not row:
+            raise HTTPException(404, "Experiment not found")
+        old, row.name = row.name, name
+    record(request.app.state.sessions, "experiment.renamed", experiment_id, f"Renamed experiment “{old}” to “{name}”",
+           {"from": old, "to": name}, actor=who(request))
+    return {"id": experiment_id, "name": name}
+
+
+@router.delete("/api/experiments/{experiment_id}")
+def delete_experiment(experiment_id: str, request: Request):
+    """Permanent. A queued or running experiment must be cancelled first, so a worker is never writing to a deleted row."""
+    with request.app.state.sessions.begin() as s:
+        row = s.get(Experiment, experiment_id)
+        if not row:
+            raise HTTPException(404, "Experiment not found")
+        if row.status in ACTIVE or experiment_id in request.app.state.runner.cancels:
+            raise HTTPException(409, "Cancel this experiment before deleting it")
+        name, scenario_id, runs = row.name, row.scenario_id, row.total_runs
+        s.delete(row)
+    record(request.app.state.sessions, "experiment.deleted", experiment_id, f"Deleted experiment “{name}”",
+           {"scenario_id": scenario_id, "strategy_runs": runs}, actor=who(request))
+    return {"deleted": True}
+
+
 @router.post("/api/experiments/{experiment_id}/cancel")
 def cancel_experiment(experiment_id: str, request: Request):
-    load(request, experiment_id)
+    e = load(request, experiment_id)
     if not request.app.state.runner.cancel(experiment_id):
         raise HTTPException(409, "Experiment is not running")
+    record(request.app.state.sessions, "experiment.cancelled", experiment_id, f"Cancelled experiment “{e.name}”", actor=who(request))
     return {"cancelling": True}
 
 
@@ -151,6 +190,19 @@ def trace(experiment_id: str, request: Request, strategy: str, run: int = Query(
                                 events=tuple(e.config.get("events", [])))
     return {**recorder.export(scenario.duration(p), scenario.time_unit), "run": run, "strategy": strategy,
             "metrics": {k: float(v) for k, v in metrics.items()}}
+
+
+@router.get("/api/audit")
+def audit_history(request: Request, limit: int = Query(200, ge=1, le=1000)):
+    with request.app.state.sessions() as s:
+        rows = s.scalars(select(AuditEvent).order_by(AuditEvent.id.desc()).limit(limit)).all()
+    return [{"id": r.id, "at": r.at.isoformat(), "actor": r.actor, "action": r.action, "subject_id": r.subject_id,
+             "summary": r.summary, "detail": r.detail} for r in rows]
+
+
+@router.get("/api/diagnostics")
+def instance_diagnostics(request: Request):
+    return diagnostics.snapshot(request.app)
 
 
 @router.post("/api/interpret")
@@ -220,6 +272,9 @@ def approve_design(job_id: str, body: ApproveIn, request: Request):
         job["scenario_id"] = registry.save_recipe(Recipe.model_validate(data))
     except (ValidationError, ValueError) as exc:
         invalid([{"field": "values", "message": str(exc)[:500]}])
+    record(request.app.state.sessions, "model.approved", job["scenario_id"],
+           f"Approved AI-designed model “{data['name']}”, edited {len(body.values)} of {len(inputs)} inputs",
+           {"edited_inputs": sorted(body.values)}, actor=who(request))
     return {"scenario_id": job["scenario_id"]}
 
 
@@ -250,6 +305,15 @@ def stop_chat(request: Request):
     return {"stopping": True}
 
 
+def allowed(socket: WebSocket) -> bool:
+    """Same site, and signed in when accounts exist. Sockets only read and play simulations, so any role may connect."""
+    if not same_origin(socket):
+        return False
+    if not socket.app.state.auth_enabled:
+        return True
+    return auth_service.user_for(socket.app.state.sessions, socket.cookies.get(auth_service.COOKIE)) is not None
+
+
 def same_origin(socket: WebSocket) -> bool:
     origin = socket.headers.get("origin")  # block other websites from driving or reading local simulations
     return not origin or origin.split("://", 1)[-1] == socket.headers.get("host")
@@ -257,7 +321,7 @@ def same_origin(socket: WebSocket) -> bool:
 
 @router.websocket("/ws/live")
 async def live_socket(socket: WebSocket):
-    if not same_origin(socket):
+    if not allowed(socket):
         await socket.close(code=1008)
         return
     await socket.accept()
@@ -266,7 +330,7 @@ async def live_socket(socket: WebSocket):
 
 @router.websocket("/ws/experiments/{experiment_id}")
 async def progress_socket(socket: WebSocket, experiment_id: str):
-    if not same_origin(socket):
+    if not allowed(socket):
         await socket.close(code=1008)
         return
     await socket.accept()

@@ -9,7 +9,7 @@ designed with AI. The simulation runs locally with free, open-source software; A
 > money decisions without expert review and real data.
 
 **Status:** proof of concept. Tested with `pytest`, `node --test`, live end-to-end runs and automated browser
-checks. Not tested: a real microphone, Docker, PostgreSQL, and AI providers other than Claude Code.
+checks. Not tested: a real microphone, PostgreSQL, and AI providers other than Claude Code.
 
 ![The fleet simulation: a depot, vehicles on jobs, waiting jobs and workshop bays](docs/images/world.jpg)
 
@@ -155,7 +155,53 @@ uv venv --python 3.14 .venv && uv pip install -r requirements.txt
 ```
 
 Open <http://127.0.0.1:8000>. After the first time, only the last command is needed. `Ctrl+C` stops it.
-There is **no sign-in**: keep it on your own computer.
+Sign-in is **off until you create the first account** (Accounts page, "Protect this instance"): then every person needs a username and
+password, with roles viewer, analyst and admin, and an audit history that names who did what. Accounts are stored in the local database.
+Keep the server on your own computer or a network you trust: it has no HTTPS of its own, and passwords travel in plain text without it.
+
+### Optional: Turso as the database
+
+By default everything is stored in `data/realitysim.db`. To use a [Turso](https://turso.tech) database instead:
+
+```bash
+turso db create realitysim                       # once
+# put these two lines in .env (gitignored, never commit it):
+#   REALITYSIM_TURSO_URL=libsql://<your-db>.turso.io
+#   REALITYSIM_TURSO_TOKEN=<output of: turso db tokens create realitysim>
+uv venv .venv-turso --python 3.13                # the libSQL driver has no Python 3.14 build yet
+uv pip install --python .venv-turso/bin/python -r requirements.txt -r requirements-turso.txt
+scripts/run-turso.sh                             # starts the server on Turso
+```
+
+The variable names are specific on purpose: other tools use `TURSO_DATABASE_URL`, and this app never reads those, so it cannot write into
+another project's database. `DATABASE_URL` (any SQLAlchemy URL) still takes priority. Tables are created on first start.
+Tested against a hosted Turso database (sign-in, lockout, an experiment and the audit history). Existing local data is not copied across.
+
+### Optional: Docker
+
+```bash
+docker compose up --build        # http://127.0.0.1:8000, data in a Docker volume
+```
+
+The image runs as a non-root user and has a health check (`/api/health`). Sign-in works the same way: create the first account on the
+Accounts page. Tested: the image builds, starts healthy, runs experiments on its worker pool, and keeps its data and sign-in across a restart.
+
+Turso inside Docker: the libSQL driver has no prebuilt Linux ARM version, so it is left out by default. On an x86 machine, or with
+emulation, build with `docker build --platform linux/amd64 --build-arg WITH_TURSO=1 .` and pass `REALITYSIM_TURSO_URL` and
+`REALITYSIM_TURSO_TOKEN` in `.env` (compose reads it). The x86 Turso image was not built here.
+
+### Optional: HTTPS behind a proxy
+
+The server speaks plain HTTP. For anything beyond your own machine, put a TLS proxy in front, for example Caddy:
+
+```
+realitysim.example.com {
+    reverse_proxy 127.0.0.1:8000
+}
+```
+
+and start the server with `TRUST_PROXY=1 ALLOWED_HOSTS=realitysim.example.com`. The session cookie is then marked `Secure` when the proxy says the
+request was HTTPS. Without `TRUST_PROXY=1` that header is ignored, so a client cannot fake it.
 
 ## Use it end to end
 
@@ -261,7 +307,7 @@ genetics or otherwise, or how to change it.
 
 | Risk | Protection | Still your job |
 |---|---|---|
-| Another website controls the app | Cross-site writes and live connections are rejected; local host names only | No sign-in: keep it local |
+| Another website controls the app | Cross-site writes and live connections are rejected; local host names only | Create accounts to require sign-in; keep it off the open internet |
 | Web pages try to run something | Design uses web search only by default; recipes are data, never code | Check the inputs |
 | AI changes things on its own | Only a short viewing/playback list runs without confirmation | Read the card |
 | Invented sources | Citations must match a retrieved page | Open the link |
@@ -301,5 +347,5 @@ downloading.
 **Speed (older measurement, before timed changes were added):** on a 10-core Mac, 100,000 runs per plan took 9 to
 53 s for four topics and about 7.5 minutes for fleet.
 
-**Not built:** sign-in or multiple users, real maps or traffic data, a distributed job queue, WebGPU, AI-written
-Python models, cloud hosting. Docker (`docker compose up --build`) and PostgreSQL are untested.
+**Not built:** single sign-on, password recovery by email, built-in HTTPS (use a proxy), per-workspace data separation, real maps or traffic data, a distributed job queue, WebGPU, AI-written
+Python models, cloud hosting. PostgreSQL is untested.

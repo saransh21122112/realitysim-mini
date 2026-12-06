@@ -83,3 +83,8 @@ class ExperimentIn(BaseModel):
     events: list[EventIn] = Field(default_factory=list, max_length=50)
     parent_id: str | None = Field(None, max_length=32)  # set for branches
     branch: str = Field("", max_length=60)
+
+
+class RenameIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=120)

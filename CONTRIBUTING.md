@@ -31,3 +31,8 @@ Moving work from `det` to `main` is a second pull request (`det` → `main`) tha
 ```
 
 Never commit API keys, `.env` files, `config/llm.json` or anything under `data/`.
+
+## Phase docs
+
+Every phase of work gets a page in `docs/phases/`: add an entry to `PHASES` in `docs/phases/build.py`, run
+`python3 docs/phases/build.py`, and commit the generated HTML in the same pull request.

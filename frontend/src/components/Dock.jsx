@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { IoArrowUp, IoClose, IoFlask, IoMic, IoMicOutline, IoOptionsOutline, IoPause, IoPlay, IoPlaySkipForward,
   IoRefresh, IoReload, IoSparkles, IoStatsChartOutline, IoVolumeHighOutline, IoVolumeMuteOutline } from "react-icons/io5";
+import { useAuth } from "./Auth.jsx";
 import { Button } from "./ui.jsx";
 
 export function Proposal({ proposal: r, onAccept, onDiscard, onDesign }) {
@@ -93,6 +94,7 @@ function Transport({ sim, world, link }) {
 }
 
 export default function Dock({ chat, proposal, onAccept, onDiscard, onDesign, command, transport, sheets, onSheet, onRun, running }) {
+  const viewer = useAuth().user?.role === "viewer";
   return (
     <div id="dock">
       {proposal && <Proposal proposal={proposal} onAccept={onAccept} onDiscard={onDiscard} onDesign={onDesign} />}
@@ -103,7 +105,7 @@ export default function Dock({ chat, proposal, onAccept, onDiscard, onDesign, co
       </div>
       <nav className="actions" aria-label="Main actions">
         <Button icon={IoOptionsOutline} id="open-settings" className="glass" aria-expanded={sheets.settings} onClick={() => onSheet("settings")}>Settings</Button>
-        <Button icon={IoFlask} id="run" className="primary" disabled={running} onClick={onRun}>{running ? "Running…" : "Run experiments"}</Button>
+        <Button icon={IoFlask} id="run" className="primary" disabled={running || viewer} title={viewer ? "Your role is read only" : undefined} onClick={onRun}>{running ? "Running…" : "Run experiments"}</Button>
         <Button icon={IoStatsChartOutline} id="open-results" className="glass" aria-expanded={sheets.results} onClick={() => onSheet("results")}>Results</Button>
       </nav>
     </div>

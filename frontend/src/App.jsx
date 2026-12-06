@@ -16,6 +16,8 @@ import Dock from "./components/Dock.jsx";
 import SettingsSheet from "./components/SettingsSheet.jsx";
 import ResultsSheet, { Activity } from "./components/ResultsSheet.jsx";
 import Observatory from "./components/Observatory.jsx";
+import { Accounts, MyAccount } from "./components/Auth.jsx";
+import { NavRail, Home, Library, Lab, Decisions, Audit, Diagnostics } from "./components/Shell.jsx";
 import Help from "./components/Help.jsx";
 import DesignStudio from "./components/DesignStudio.jsx";
 import ChatPanel from "./components/ChatPanel.jsx";
@@ -47,6 +49,12 @@ export default function App() {
   const [help, setHelp] = useState(false);
   const [sheets, setSheets] = useState({ settings: false, results: false });
   const [tab, setTab] = useState("setup");
+  const [page, setPage] = useState("home");
+  const [selected, setSelected] = useState(null);
+  const [lastInterim, setLastInterim] = useState(null); // checkpoint estimates of the latest run, kept after it finishes
+  // wide screens dock the settings and results panels permanently; narrow ones keep the slide-in drawers
+  const [docked, setDocked] = useState(() => matchMedia("(min-width: 1100px)").matches);
+  useEffect(() => { const m = matchMedia("(min-width: 1100px)"); const f = () => setDocked(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
   const [studio, setStudio] = useState(null); // null = closed, otherwise { text }
   const [designJob, setDesignJob] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -70,6 +78,7 @@ export default function App() {
     try {
       s.chamber = new Chamber(chamberElement.current, stored("realitysim.quality") ?? "medium", initialTheme);
       s.world = new World(s.chamber);
+      s.world.onSelect = (id) => setSelected(id);
     } catch (error) {
       console.error(error);
       setChamberError(error.message); // panels and analysis keep working without WebGL
@@ -170,6 +179,7 @@ export default function App() {
 
   const onDone = useCallback((experiment) => { setWatching(null); setFinished(experiment); setComputing("Idle"); }, []);
   const progress = useProgress(watching, onDone);
+  useEffect(() => { if (progress?.interim?.length) setLastInterim({ scenario: config.scenario_id, interim: progress.interim }); }, [progress]);
   const ready = catalog && config;
   // on narrow screens only one drawer fits
   const openSheet = (name, open) => setSheets((old) => {
@@ -277,6 +287,7 @@ export default function App() {
     const next = defaultConfig(catalog.byId[saved.scenario_id], { ...saved, strategy: top });
     setConfig(next);
     setView(null);
+    setPage("workbench");
     setFinished(experiment);
     materialise(next, { events: saved.events ?? [], knobs: experiment.results?.strategies?.[top] });
     link.send({ cmd: "play" });
@@ -289,6 +300,9 @@ export default function App() {
     if (focusCommand) setTimeout(() => commandInput.current?.focus(), 800);
   }
 
+  useEffect(() => { scene.current.world?.select(selected); }, [selected]);
+  useEffect(() => setSelected(null), [world?.scenario_id, world?.run]);
+
   const scenario = ready && world ? catalog.byId[world.scenario_id] ?? null : null;
 
   function runExperiments() {
@@ -298,6 +312,8 @@ export default function App() {
   }
 
   function pick(id) {
+    setPage("workbench");
+    setView(null);
     const next = defaultConfig(catalog.byId[id]);
     setConfig(next);
     materialise(next);
@@ -484,7 +500,27 @@ export default function App() {
       <div id="chamber" ref={chamberElement} aria-label="3D simulation chamber" role="img" />
       {chamberError && <p className="no-webgl">The 3D chamber could not start ({chamberError}). It needs WebGL.</p>}
 
-      {entered && ready && <>
+      {entered && ready && <NavRail page={studio ? "studio" : view ? "saved" : page} online={online} onPage={(id) => {
+        setHelp(false);
+        if (id === "saved") { setStudio(null); setView({ type: "history" }); setPage("workbench"); }
+        else if (id === "studio") openStudio();
+        else { setStudio(null); setView(null); setPage(id); }
+      }} />}
+      {entered && ready && page === "home" && !view && !studio && <Home catalog={catalog} onError={setToast} onPick={pick}
+        onLibrary={() => setPage("library")} onOpen={(id) => { setPage("workbench"); setView({ type: "detail", id }); }}
+        onDescribe={(text) => openStudio(text)} />}
+      {entered && ready && page === "library" && !view && !studio && <Library catalog={catalog} onPick={pick} />}
+      {entered && ready && page === "accounts" && !view && !studio && <Accounts onError={setToast} />}
+      {entered && ready && page === "account" && !view && !studio && <MyAccount onError={setToast} />}
+      {entered && ready && page === "diagnostics" && !view && !studio && <Diagnostics onError={setToast} />}
+      {entered && ready && page === "audit" && !view && !studio && <Audit onError={setToast} />}
+      {entered && ready && page === "decisions" && !view && !studio && <Decisions catalog={catalog} preferred={finished?.id} onReplay={replay} onError={setToast} />}
+      {entered && ready && page === "lab" && !view && !studio && catalog.byId[config.scenario_id] && <Lab scenario={catalog.byId[config.scenario_id]}
+        config={config} watching={watching} progress={progress} finished={finished}
+        interim={progress?.interim?.length ? progress.interim : lastInterim?.scenario === config.scenario_id ? lastInterim.interim : null} running={Boolean(watching) || comparing}
+        onRun={runExperiments} onOpen={(id) => setView({ type: "detail", id })} />}
+
+      {entered && ready && page === "workbench" && <>
         <TopBar catalog={catalog} scenarioId={config.scenario_id} online={online} theme={theme} help={help}
           strategy={scenario?.strategies.find((x) => x.id === world.strategy)?.name}
           onPick={pick} onTheme={() => applyTheme(theme === "dark" ? "light" : "dark")} onHelp={() => setHelp(!help)}
@@ -492,14 +528,15 @@ export default function App() {
         <Activity computing={computing} watching={watching} progress={progress} finished={finished}
           onOpen={() => openSheet("results", true)} />
         {!sheets.settings && <Glance sim={sim} world={world} scenario={scenario} />}
-        <SettingsSheet open={sheets.settings} onClose={() => openSheet("settings", false)} tab={tab} setTab={setTab}
+        <SettingsSheet open={sheets.settings || docked} onClose={() => openSheet("settings", false)} tab={tab} setTab={setTab}
           scenario={catalog.byId[config.scenario_id]} config={config} setConfig={setConfig} invalid={invalid}
           changes={world?.scenario_id === config.scenario_id ? world.changes : []} quality={quality} onQuality={applyQuality}
           onBuild={(patch) => { const next = { ...config, ...patch }; setConfig(next); materialise(next); }}
           onIntervene={(type, value) => link.send({ cmd: "intervene", type, value })}
+          explorer={{ nodes: world?.nodes ?? [], agents: sim?.agents ?? [], selected, onSelect: setSelected }}
           whatIf={{ branches, active, comparing, onBranch: branch, onCompare: compare, onOpenBranch: (i) => openBranch(i),
             onRemoveBranch: removeBranch }} />
-        <ResultsSheet open={sheets.results} onClose={() => openSheet("results", false)} sim={sim} watching={watching}
+        <ResultsSheet open={sheets.results || docked} onClose={() => openSheet("results", false)} sim={sim} world={world} selected={selected} onClearSelection={() => setSelected(null)} watching={watching}
           progress={progress} finished={finished} onOpen={(id) => setView({ type: "detail", id })}
           onHistory={() => setView({ type: "history" })} />
         <Dock chat={<ChatPanel messages={messages} thinking={thinking} pending={pending} catalog={catalog} scenario={scenario}
