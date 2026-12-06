@@ -87,17 +87,16 @@ def setup(body: Credentials, request: Request, response: Response):
 
 @router.post("/api/auth/login")
 def login(body: Credentials, request: Request, response: Response):
-    throttle = request.app.state.throttle
-    if throttle.locked(body.username):
+    throttle, key = request.app.state.throttle, f"login:{body.username}"
+    if not throttle.attempt(key):  # counted before the password is checked, so simultaneous guesses cannot beat the limit
         raise HTTPException(429, "Too many failed attempts. Try again in a few minutes.")
     with request.app.state.sessions() as s:
         user = s.scalar(select(User).where(User.username == body.username))
     ok = svc.verify_password(body.password, user.password_hash if user else None) and bool(user) and not user.disabled
     if not ok:
-        throttle.fail(body.username)
         record(request.app.state.sessions, "auth.login_failed", body.username[:80], f"Failed sign-in for “{body.username[:40]}”", actor=body.username[:40])
         raise HTTPException(401, "Incorrect username or password")
-    throttle.clear(body.username)
+    throttle.clear(key)
     sign_in(response, request, user.id)
     record(request.app.state.sessions, "auth.login", user.username, f"“{user.username}” signed in", actor=user.username)
     return {"username": user.username, "role": user.role}
@@ -116,13 +115,12 @@ def change_password(body: PasswordChange, request: Request, response: Response):
     user = getattr(request.state, "user", None)
     if not user:
         raise HTTPException(401, "Sign in required")
-    throttle, key = request.app.state.throttle, f"pw:{user['username']}"
-    if throttle.locked(key):
+    throttle, key = request.app.state.throttle, f"password:{user['username']}"
+    if not throttle.attempt(key):
         raise HTTPException(429, "Too many failed attempts. Try again in a few minutes.")
     with request.app.state.sessions.begin() as s:
         row = s.get(User, user["id"])
         if not svc.verify_password(body.current, row.password_hash):
-            throttle.fail(key)
             raise HTTPException(403, "Your current password is not right")
         if len(body.new) < 10:
             raise HTTPException(422, "Password must be at least 10 characters")

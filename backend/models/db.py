@@ -64,7 +64,7 @@ class LoginFailure(Base):
     """One row per wrong password, so the lockout survives a restart. Cleared on a successful sign-in."""
     __tablename__ = "login_failures"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    username: Mapped[str] = mapped_column(String(60), index=True)
+    username: Mapped[str] = mapped_column(String(120), index=True)  # a namespaced key such as "login:ada"
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
