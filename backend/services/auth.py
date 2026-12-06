@@ -37,7 +37,7 @@ def verify_password(password: str, stored: str | None) -> bool:
 
 def needed_role(method: str, path: str) -> str:
     """Admin: accounts and audit history. Analyst: anything that changes or starts something. Viewer: reading."""
-    if path.startswith("/api/users") or path == "/api/audit":
+    if path.startswith("/api/users") or path in ("/api/audit", "/api/diagnostics"):
         return "admin"
     return "viewer" if method in ("GET", "HEAD") else "analyst"
 

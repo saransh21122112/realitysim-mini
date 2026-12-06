@@ -16,21 +16,21 @@ NODES = {
     # lane 1: experiment, decision and governance pages
     "studio": ("Model Studio", "DesignStudio.jsx", 0, 1), "lab": ("Experiment Lab", "Shell.jsx", 1, 1),
     "decisions": ("Decision Intelligence", "Shell.jsx", 2, 1), "audit": ("Audit history", "Shell.jsx", 3, 1),
-    "signin": ("Sign-in + Accounts", "Auth.jsx", 4, 1),
+    "signin": ("Sign-in + Accounts", "Auth.jsx", 4, 1), "diagnostics": ("System diagnostics", "Shell.jsx", 5, 1),
     # lane 2: scene and libraries
     "chamber": ("Chamber + World", "Three.js, mounted once", 0, 2), "live": ("LiveLink", "live.js", 1, 2),
     "charts": ("Charts", "charts.js", 2, 2), "report": ("Decision brief", "report.js", 3, 2),
     "api": ("API client", "api.js", 4, 2), "progress": ("Progress", "useProgress.js", 5, 2),
     # lane 3: network
     "ws": ("WS /ws/live", "live frames", 1, 3), "rest": ("REST /api", "scenarios · experiments", 4, 3),
-    "xws": ("WS /ws/experiments", "progress", 5, 3),
+    "xws": ("WS /ws/experiments", "progress", 5, 3), "health": ("GET /api/health", "open: ok or degraded", 2, 3),
     # lane 4: server
     "engine": ("Simulation engine", "unchanged", 1, 4), "runner": ("Experiment runner", "Monte Carlo workers", 4, 4),
     "domains": ("Domains", "3 topic packages", 2, 4), "auditdb": ("Audit log", "audit_events table", 5, 4),
     "authsvc": ("Auth guard", "accounts, roles, sessions", 3, 4), "db": ("Database", "SQLite file or Turso", 0, 4),
 }
 EDGES = [("navrail", "home"), ("home", "api"), ("library", "api"), ("workbench", "chamber"), ("workbench", "live"),
-         ("results", "charts"), ("results", "report"), ("results", "api"), ("studio", "api"), ("lab", "api"), ("decisions", "api"), ("audit", "api"), ("rest", "auditdb"), ("signin", "api"), ("authsvc", "db"), ("auditdb", "db"), ("rest", "authsvc"), ("ws", "authsvc"), ("decisions", "charts"), ("decisions", "report"), ("lab", "progress"), ("live", "ws"), ("api", "rest"),
+         ("results", "charts"), ("results", "report"), ("results", "api"), ("studio", "api"), ("lab", "api"), ("decisions", "api"), ("audit", "api"), ("rest", "auditdb"), ("signin", "api"), ("authsvc", "db"), ("auditdb", "db"), ("diagnostics", "api"), ("health", "db"), ("rest", "db"), ("rest", "authsvc"), ("ws", "authsvc"), ("decisions", "charts"), ("decisions", "report"), ("lab", "progress"), ("live", "ws"), ("api", "rest"),
          ("progress", "xws"), ("ws", "engine"), ("rest", "runner"), ("runner", "engine"), ("domains", "engine")]
 
 PHASES = [
@@ -247,7 +247,7 @@ PHASES = [
                 "No password recovery or change-your-own-password page; an admin resets passwords", "The lockout is per process and in memory, so it resets on restart",
                 "No single sign-on, and no separate workspaces: everyone sees the same experiments",
                 "Not tested with several browsers or users at once beyond the automated tests"]),
-    dict(slug="phase-16-turso-and-account-limits", n="16", title="Turso database option and sign-in limits fixed", pr="pending", date="2026-12-06",
+    dict(slug="phase-16-turso-and-account-limits", n="16", title="Turso database option and sign-in limits fixed", pr="#19, #20, #21", date="2026-12-06",
          summary="The app can store its data in a Turso database instead of a local file, and the sign-in gaps listed after phase 15 are closed where they can be.",
          built=["Turso option: set REALITYSIM_TURSO_URL and REALITYSIM_TURSO_TOKEN and the app opens that database; otherwise it uses the local file as before. DATABASE_URL still wins.",
                 "The variable names are deliberately specific. Other tools use TURSO_DATABASE_URL, and this app ignores those, so it can never write into another project's database. A test proves it.",
@@ -265,6 +265,20 @@ PHASES = [
          checked=["Sign-in, lockout and audit ran identically on a local libSQL file and on SQLite (Python 3.13)", "Against a hosted Turso database: tables created, sign-in setup, lockout, an experiment and the audit history all worked, and every test row was removed afterwards", "New tests: password change, throttled guessing, lockout across a restart, proxy cookie, database target choice", "A second server process on the same database now notices the first account instead of staying open", "Backend 200 and frontend 20 tests pass"],
          open_=["Existing local data is not copied to Turso: it starts empty", "The libSQL driver has no Python 3.14 build, so Turso needs Python 3.13 or older",
                 "Still no single sign-on, no email password recovery and no separate workspaces"]),
+    dict(slug="phase-17-system-diagnostics", n="17", title="System diagnostics and a health check", pr="pending", date="2026-12-06",
+         summary="An admin can now see what this instance is actually running on, and a load balancer or uptime monitor can ask whether it is alive, without exposing anything sensitive.",
+         built=["GET /api/health: open to everyone, answers only “ok” or “degraded” (and HTTP 503 when the database does not answer). For load balancers and uptime checks.",
+                "GET /api/diagnostics (admins, or anyone while sign-in is off): uptime, Python and platform, which database is in use (local file or Turso, its host, whether it answers and how fast), counts of experiments, audit events, accounts and sessions, simulation workers and runs in progress, and whether sign-in is required with accounts by role.",
+                "A System diagnostics page, also showing this browser's 3D support (WebGL), quality setting and theme.",
+                "It never shows a password, token, connection secret or file path. Tests check that, and a check against the hosted Turso database confirmed the token is absent.",
+                "Five new backend tests; the full suite passes (205)."],
+         why=["The brief lists System Diagnostics in the navigation, and an enterprise deployment needs a health endpoint and a way to see what it is connected to.",
+              "Now that the database can be local or hosted, “which one am I on?” is a question people will ask."],
+         impact=["The server gains a small diagnostics module and two endpoints. The health route sits outside the sign-in check on purpose and returns nothing but its status. The browser gains one page."],
+         new=["diagnostics", "health"], changed=["rest", "db"],
+         files=["backend/services/diagnostics.py", "backend/main.py", "backend/api/routes.py", "backend/services/auth.py", "tests/test_diagnostics.py", "frontend/src/components/Shell.jsx"],
+         checked=["The page showed real values from the local database, including the warning that sign-in is not required", "Against the hosted Turso database: kind, host, reachable and a 254 ms response, with no token", "Backend 205 and frontend 20 tests pass"],
+         open_=["No metrics history or alerting: it is a snapshot", "Response time is one query, not a benchmark", "Counts are not shown per account or per experiment status"]),
 ]
 
 CSS = """
