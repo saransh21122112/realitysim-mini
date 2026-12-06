@@ -161,18 +161,21 @@ Keep the server on your own computer or a network you trust: it has no HTTPS of 
 
 ### Optional: Turso as the database
 
-By default everything is stored in `data/realitysim.db`. To use a [Turso](https://turso.tech) database instead, install the driver and set two
-variables before starting the server (put them in a gitignored `.env`, never in the repository):
+By default everything is stored in `data/realitysim.db`. To use a [Turso](https://turso.tech) database instead:
 
 ```bash
-uv venv --python 3.13 && uv pip install -r requirements.txt -r requirements-turso.txt   # the driver has no Python 3.14 build yet
-export REALITYSIM_TURSO_URL="libsql://<your-db>.turso.io"
-export REALITYSIM_TURSO_TOKEN="<token from: turso db tokens create <your-db>>"
+turso db create realitysim                       # once
+# put these two lines in .env (gitignored, never commit it):
+#   REALITYSIM_TURSO_URL=libsql://<your-db>.turso.io
+#   REALITYSIM_TURSO_TOKEN=<output of: turso db tokens create realitysim>
+uv venv .venv-turso --python 3.13                # the libSQL driver has no Python 3.14 build yet
+uv pip install --python .venv-turso/bin/python -r requirements.txt -r requirements-turso.txt
+scripts/run-turso.sh                             # starts the server on Turso
 ```
 
-The names are specific on purpose: other tools use `TURSO_DATABASE_URL`, and this app never reads those, so it cannot write into another
-project's database. `DATABASE_URL` (any SQLAlchemy URL) still takes priority. Tables are created on first start.
-Tested against a local libSQL file; a hosted Turso database has not been tested yet.
+The variable names are specific on purpose: other tools use `TURSO_DATABASE_URL`, and this app never reads those, so it cannot write into
+another project's database. `DATABASE_URL` (any SQLAlchemy URL) still takes priority. Tables are created on first start.
+Tested against a hosted Turso database (sign-in, lockout, an experiment and the audit history). Existing local data is not copied across.
 
 ### Optional: HTTPS behind a proxy
 
