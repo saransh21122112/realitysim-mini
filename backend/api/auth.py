@@ -26,6 +26,11 @@ class NewUser(Credentials):
     role: str = "analyst"
 
 
+class PasswordChange(BaseModel):
+    current: str = Field(max_length=200)
+    new: str = Field(max_length=200)
+
+
 class UserPatch(BaseModel):
     role: str | None = None
     disabled: bool | None = None
@@ -53,7 +58,7 @@ def public(u: User) -> dict:
 def sign_in(response: Response, request: Request, user_id: int) -> None:
     token = svc.start_session(request.app.state.sessions, user_id)
     response.set_cookie(svc.COOKIE, token, max_age=svc.SESSION_HOURS * 3600, httponly=True, samesite="lax",
-                        secure=request.url.scheme == "https", path="/")
+                        secure=svc.over_https(request), path="/")
 
 
 @router.get("/api/auth/me")
@@ -103,6 +108,32 @@ def logout(request: Request, response: Response):
     svc.end_session(request.app.state.sessions, request.cookies.get(svc.COOKIE))
     response.delete_cookie(svc.COOKIE, path="/")
     return {"signed_out": True}
+
+
+@router.post("/api/auth/password")
+def change_password(body: PasswordChange, request: Request, response: Response):
+    """Anyone signed in can change their own password. Other sessions end; this one continues on a fresh cookie."""
+    user = getattr(request.state, "user", None)
+    if not user:
+        raise HTTPException(401, "Sign in required")
+    throttle, key = request.app.state.throttle, f"pw:{user['username']}"
+    if throttle.locked(key):
+        raise HTTPException(429, "Too many failed attempts. Try again in a few minutes.")
+    with request.app.state.sessions.begin() as s:
+        row = s.get(User, user["id"])
+        if not svc.verify_password(body.current, row.password_hash):
+            throttle.fail(key)
+            raise HTTPException(403, "Your current password is not right")
+        if len(body.new) < 10:
+            raise HTTPException(422, "Password must be at least 10 characters")
+        if body.new == body.current:
+            raise HTTPException(422, "Choose a different password")
+        row.password_hash = svc.hash_password(body.new)
+        s.execute(delete(LoginSession).where(LoginSession.user_id == row.id))
+    throttle.clear(key)
+    sign_in(response, request, user["id"])
+    record(request.app.state.sessions, "user.updated", user["username"], f"“{user['username']}” changed their own password", actor=user["username"])
+    return {"changed": True}
 
 
 @router.get("/api/users")

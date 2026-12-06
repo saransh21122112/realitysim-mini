@@ -27,10 +27,10 @@ NODES = {
     # lane 4: server
     "engine": ("Simulation engine", "unchanged", 1, 4), "runner": ("Experiment runner", "Monte Carlo workers", 4, 4),
     "domains": ("Domains", "3 topic packages", 2, 4), "auditdb": ("Audit log", "audit_events table", 5, 4),
-    "authsvc": ("Auth guard", "accounts, roles, sessions", 3, 4),
+    "authsvc": ("Auth guard", "accounts, roles, sessions", 3, 4), "db": ("Database", "SQLite file or Turso", 0, 4),
 }
 EDGES = [("navrail", "home"), ("home", "api"), ("library", "api"), ("workbench", "chamber"), ("workbench", "live"),
-         ("results", "charts"), ("results", "report"), ("results", "api"), ("studio", "api"), ("lab", "api"), ("decisions", "api"), ("audit", "api"), ("rest", "auditdb"), ("signin", "api"), ("rest", "authsvc"), ("ws", "authsvc"), ("decisions", "charts"), ("decisions", "report"), ("lab", "progress"), ("live", "ws"), ("api", "rest"),
+         ("results", "charts"), ("results", "report"), ("results", "api"), ("studio", "api"), ("lab", "api"), ("decisions", "api"), ("audit", "api"), ("rest", "auditdb"), ("signin", "api"), ("authsvc", "db"), ("auditdb", "db"), ("rest", "authsvc"), ("ws", "authsvc"), ("decisions", "charts"), ("decisions", "report"), ("lab", "progress"), ("live", "ws"), ("api", "rest"),
          ("progress", "xws"), ("ws", "engine"), ("rest", "runner"), ("runner", "engine"), ("domains", "engine")]
 
 PHASES = [
@@ -227,7 +227,7 @@ PHASES = [
          checked=["Started and cancelled a run from the Lab and saw both entries, newest first", "Backend tests: 184 of 184 pass", "Frontend tests: 20 of 20 pass"],
          open_=["No sign-in or roles: nothing says which person acted", "Experiment completion is not recorded, only the human actions",
                 "The audit table is never pruned, and there is no export", "Existing databases get the new table on the next start; no past events are back-filled"]),
-    dict(slug="phase-15-local-sign-in", n="15", title="Local sign-in, roles and named audit trail", pr="pending", date="2026-12-02",
+    dict(slug="phase-15-local-sign-in", n="15", title="Local sign-in, roles and named audit trail", pr="#17", date="2026-12-02",
          summary="People can now be required to sign in with a username and password. Each account has a role, and the audit history names who did what.",
          built=["Sign-in is off until the first account is created from the Accounts page (“Protect this instance”). That account is the admin, and from then on every request needs a signed-in session.",
                 "Three roles: viewer (read only), analyst (also run experiments and design or approve models), admin (also manage accounts and see the audit history). The server enforces them; the interface hides what a role cannot use and disables Run for viewers.",
@@ -247,6 +247,25 @@ PHASES = [
                 "No password recovery or change-your-own-password page; an admin resets passwords", "The lockout is per process and in memory, so it resets on restart",
                 "No single sign-on, and no separate workspaces: everyone sees the same experiments",
                 "Not tested with several browsers or users at once beyond the automated tests"]),
+    dict(slug="phase-16-turso-and-account-limits", n="16", title="Turso database option and sign-in limits fixed", pr="pending", date="2026-12-06",
+         summary="The app can store its data in a Turso database instead of a local file, and the sign-in gaps listed after phase 15 are closed where they can be.",
+         built=["Turso option: set REALITYSIM_TURSO_URL and REALITYSIM_TURSO_TOKEN and the app opens that database; otherwise it uses the local file as before. DATABASE_URL still wins.",
+                "The variable names are deliberately specific. Other tools use TURSO_DATABASE_URL, and this app ignores those, so it can never write into another project's database. A test proves it.",
+                "Change my password: a My account page and endpoint. It checks the current password, is throttled, ends your other sessions and keeps this one.",
+                "The login lockout now lives in the database, so restarting the server no longer resets it.",
+                "Secure cookies behind an HTTPS proxy: with TRUST_PROXY=1 the cookie is marked Secure when the proxy reports HTTPS; otherwise the header is ignored so it cannot be faked.",
+                "Security review finding fixed: while sign-in was off, the accounts endpoint was open and could be used to plant an admin. It is now refused until setup creates the first account (PR #18).",
+                "A second server process sharing the database no longer stays open after the first account is created. The README explains Turso and running behind Caddy for HTTPS. Backend tests: 200 pass."],
+         why=["A hosted database lets the data outlive one machine and is the step towards several people sharing one instance.",
+              "Each gap was something a real user would hit: forgetting a password, restarting to dodge a lockout, or running behind HTTPS."],
+         impact=["The database layer chooses its target in one function (explicit URL, DATABASE_URL, Turso, local file). Nothing above it changes: the same tables and queries run on either.",
+                 "The server gains one table for login failures. The browser gains a My account page."],
+         new=["db"], changed=["authsvc", "auditdb", "signin"],
+         files=["backend/models/db.py", "backend/services/auth.py", "backend/api/auth.py", "backend/main.py", "requirements-turso.txt", "tests/test_database_target.py", "tests/test_auth.py", "frontend/src/components/Auth.jsx", "README.md"],
+         checked=["Sign-in, lockout and audit ran identically on a local libSQL file and on SQLite (Python 3.13)", "New tests: password change, throttled guessing, lockout across a restart, proxy cookie, database target choice", "A second server process on the same database now notices the first account instead of staying open", "Backend 200 and frontend 20 tests pass"],
+         open_=["A hosted Turso database was not tested: the Turso command line is not signed in on this machine, so no database could be created",
+                "The libSQL driver has no Python 3.14 build, so Turso needs Python 3.13 or older",
+                "Still no single sign-on, no email password recovery and no separate workspaces"]),
 ]
 
 CSS = """

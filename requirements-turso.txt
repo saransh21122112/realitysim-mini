@@ -1,0 +1,2 @@
+# Optional: only for Turso (REALITYSIM_TURSO_URL). The libSQL driver has no build for Python 3.14 yet, so use Python 3.13 or older.
+sqlalchemy-libsql>=0.2

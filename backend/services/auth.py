@@ -1,13 +1,13 @@
 """Local username and password sign-in. Standard library only: scrypt hashes, random session tokens."""
 import hashlib
 import hmac
+import os
 import secrets
-import time
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, select
 
-from ..models.db import LoginSession, User
+from ..models.db import LoginFailure, LoginSession, User
 
 ROLES = ("viewer", "analyst", "admin")
 RANK = {role: i for i, role in enumerate(ROLES)}
@@ -80,20 +80,31 @@ def user_for(sessions, token: str | None) -> dict | None:
 
 
 class Throttle:
-    """Five wrong passwords in five minutes lock that username for the rest of the window (per process, in memory)."""
-    def __init__(self, limit=5, window=300):
-        self.limit, self.window, self.failures = limit, window, {}
+    """Five wrong passwords in five minutes lock that username until the oldest of them is five minutes old. Stored in the
+    database, so restarting the server does not reset it."""
+    def __init__(self, sessions, limit=5, window=300):
+        self.sessions, self.limit, self.window = sessions, limit, timedelta(seconds=window)
 
-    def _recent(self, name):
-        now = time.monotonic()
-        self.failures[name] = [t for t in self.failures.get(name, []) if now - t < self.window]
-        return self.failures[name]
+    def _since(self):
+        return datetime.now(timezone.utc) - self.window
 
     def locked(self, name) -> bool:
-        return len(self._recent(name)) >= self.limit
+        with self.sessions() as s:
+            n = s.scalar(select(func.count()).select_from(LoginFailure).where(LoginFailure.username == name[:60], LoginFailure.at > self._since()))
+        return n >= self.limit
 
     def fail(self, name) -> None:
-        self._recent(name).append(time.monotonic())
+        with self.sessions.begin() as s:
+            s.execute(delete(LoginFailure).where(LoginFailure.at < self._since()))
+            s.add(LoginFailure(username=name[:60]))
 
     def clear(self, name) -> None:
-        self.failures.pop(name, None)
+        with self.sessions.begin() as s:
+            s.execute(delete(LoginFailure).where(LoginFailure.username == name[:60]))
+
+
+def over_https(request) -> bool:
+    """True when the browser reached us over HTTPS, directly or (only if TRUST_PROXY=1) through a proxy that says so."""
+    if request.url.scheme == "https":
+        return True
+    return os.environ.get("TRUST_PROXY") == "1" and request.headers.get("x-forwarded-proto", "").lower() == "https"

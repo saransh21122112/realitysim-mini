@@ -60,9 +60,34 @@ class LoginSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class LoginFailure(Base):
+    """One row per wrong password, so the lockout survives a restart. Cleared on a successful sign-in."""
+    __tablename__ = "login_failures"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(60), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+def database_target(url: str | None = None) -> tuple[str, dict]:
+    """Which database to open. An explicit URL wins, then DATABASE_URL, then Turso, then the local SQLite file.
+
+    Turso is opt-in through REALITYSIM_TURSO_URL and REALITYSIM_TURSO_TOKEN. The names are deliberately specific: other tools
+    use TURSO_DATABASE_URL, and this app must never write its tables into a database that belongs to another project.
+    """
+    url = url or os.environ.get("DATABASE_URL")
+    if url:
+        return url, ({"check_same_thread": False} if url.startswith("sqlite:") else {})
+    if turso := os.environ.get("REALITYSIM_TURSO_URL"):
+        host = turso.removeprefix("libsql://").removeprefix("https://").rstrip("/")
+        return f"sqlite+libsql://{host}?secure=true", {"auth_token": os.environ.get("REALITYSIM_TURSO_TOKEN", "")}
+    return f"sqlite:///{Path(__file__).resolve().parents[2] / 'data' / 'realitysim.db'}", {"check_same_thread": False}
+
+
 def make_session_factory(url: str | None = None):
-    url = url or os.environ.get("DATABASE_URL") or \
-        f"sqlite:///{Path(__file__).resolve().parents[2] / 'data' / 'realitysim.db'}"
-    engine = create_engine(url, connect_args={"check_same_thread": False} if url.startswith("sqlite") else {})
+    url, connect_args = database_target(url)
+    try:
+        engine = create_engine(url, connect_args=connect_args, pool_pre_ping=True)
+    except ModuleNotFoundError as exc:  # sqlalchemy-libsql is optional: it has no build for every Python version
+        raise RuntimeError("Turso needs the libSQL driver: uv pip install sqlalchemy-libsql (Python 3.13 or older)") from exc
     Base.metadata.create_all(engine)
     return sessionmaker(engine, expire_on_commit=False)
