@@ -27,10 +27,10 @@ NODES = {
     # lane 4: server
     "engine": ("Simulation engine", "unchanged", 1, 4), "runner": ("Experiment runner", "Monte Carlo workers", 4, 4),
     "domains": ("Domains", "3 topic packages", 2, 4), "auditdb": ("Audit log", "audit_events table", 5, 4),
-    "authsvc": ("Auth guard", "accounts, roles, sessions", 3, 4), "db": ("Database", "SQLite file or Turso", 0, 4),
+    "authsvc": ("Auth guard", "accounts, roles, sessions", 3, 4), "db": ("Database", "SQLite file or Turso", 0, 4), "container": ("Docker image", "non-root, health check", 0, 3),
 }
 EDGES = [("navrail", "home"), ("home", "api"), ("library", "api"), ("workbench", "chamber"), ("workbench", "live"),
-         ("results", "charts"), ("results", "report"), ("results", "api"), ("studio", "api"), ("lab", "api"), ("decisions", "api"), ("audit", "api"), ("rest", "auditdb"), ("signin", "api"), ("authsvc", "db"), ("auditdb", "db"), ("diagnostics", "api"), ("health", "db"), ("rest", "db"), ("rest", "authsvc"), ("ws", "authsvc"), ("decisions", "charts"), ("decisions", "report"), ("lab", "progress"), ("live", "ws"), ("api", "rest"),
+         ("results", "charts"), ("results", "report"), ("results", "api"), ("studio", "api"), ("lab", "api"), ("decisions", "api"), ("audit", "api"), ("rest", "auditdb"), ("signin", "api"), ("authsvc", "db"), ("auditdb", "db"), ("diagnostics", "api"), ("container", "health"), ("health", "db"), ("rest", "db"), ("rest", "authsvc"), ("ws", "authsvc"), ("decisions", "charts"), ("decisions", "report"), ("lab", "progress"), ("live", "ws"), ("api", "rest"),
          ("progress", "xws"), ("ws", "engine"), ("rest", "runner"), ("runner", "engine"), ("domains", "engine")]
 
 PHASES = [
@@ -265,7 +265,7 @@ PHASES = [
          checked=["Sign-in, lockout and audit ran identically on a local libSQL file and on SQLite (Python 3.13)", "Against a hosted Turso database: tables created, sign-in setup, lockout, an experiment and the audit history all worked, and every test row was removed afterwards", "New tests: password change, throttled guessing, lockout across a restart, proxy cookie, database target choice", "A second server process on the same database now notices the first account instead of staying open", "Backend 200 and frontend 20 tests pass"],
          open_=["Existing local data is not copied to Turso: it starts empty", "The libSQL driver has no Python 3.14 build, so Turso needs Python 3.13 or older",
                 "Still no single sign-on, no email password recovery and no separate workspaces"]),
-    dict(slug="phase-17-system-diagnostics", n="17", title="System diagnostics and a health check", pr="pending", date="2026-12-06",
+    dict(slug="phase-17-system-diagnostics", n="17", title="System diagnostics and a health check", pr="#22", date="2026-12-06",
          summary="An admin can now see what this instance is actually running on, and a load balancer or uptime monitor can ask whether it is alive, without exposing anything sensitive.",
          built=["GET /api/health: open to everyone, answers only “ok” or “degraded” (and HTTP 503 when the database does not answer). For load balancers and uptime checks.",
                 "GET /api/diagnostics (admins, or anyone while sign-in is off): uptime, Python and platform, which database is in use (local file or Turso, its host, whether it answers and how fast), counts of experiments, audit events, accounts and sessions, simulation workers and runs in progress, and whether sign-in is required with accounts by role.",
@@ -279,6 +279,21 @@ PHASES = [
          files=["backend/services/diagnostics.py", "backend/main.py", "backend/api/routes.py", "backend/services/auth.py", "tests/test_diagnostics.py", "frontend/src/components/Shell.jsx"],
          checked=["The page showed real values from the local database, including the warning that sign-in is not required", "Against the hosted Turso database: kind, host, reachable and a 254 ms response, with no token", "Backend 205 and frontend 20 tests pass"],
          open_=["No metrics history or alerting: it is a snapshot", "Response time is one query, not a benchmark", "Counts are not shown per account or per experiment status"]),
+    dict(slug="phase-18-docker-deployment", n="18", title="Docker deployment, tested", pr="pending", date="2026-12-06",
+         summary="The app can now be started with one Docker command, and it has been built and run for real. The README used to say Docker was untested.",
+         built=["Dockerfile updated: Python 3.13, a built-in health check that asks /api/health, a non-root user, and the interface built inside the image.",
+                "docker-compose.yml: loads an optional .env, keeps data in a named volume, and is reachable from this machine only.",
+                "Turso inside Docker is opt-in (a build argument), because the libSQL driver has no prebuilt Linux ARM version and compiling it failed here. The x86 driver was confirmed to exist.",
+                "README: a Docker section with exactly what was and was not tested."],
+         why=["Enterprise deployment means other people can start the app without setting up Python. A deployment path that was never run is not a deployment path.",
+              "The health check and diagnostics from phase 17 make a container observable."],
+         impact=["No application code changed. The image packages the server and the built interface; the container's health check and an orchestrator would use the open health endpoint."],
+         new=["container"], changed=["health"],
+         files=["Dockerfile", "docker-compose.yml", "README.md"],
+         checked=["The image built (639 MB) and reported healthy, running as the non-root user", "Inside it: first-account setup, a real experiment on the worker pool, anonymous requests refused", "After restarting the container: sign-in still required, login works, the experiment and audit trail are still there", "The compose file validates"],
+         open_=["The Turso image on x86 was not built: it needs emulation and a long build on this machine",
+                "docker compose up itself was not run, because port 8000 was in use by the local server; the same image was run directly on another port",
+                "No multi-container setup: several app containers would each need the shared Turso database, and the experiment queue is still in-process"]),
 ]
 
 CSS = """
