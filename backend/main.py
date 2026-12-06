@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .api.auth import router as auth_router
 from .api.routes import router
 from .services import auth as auth_service
+from .services import diagnostics
 from .models.db import make_session_factory
 from .llm.providers import get_provider
 from .services.computer import Computer
@@ -25,6 +27,7 @@ def create_app(database_url: str | None = None, workers: int | None = None) -> F
         app.state.sessions = make_session_factory(database_url)
         app.state.auth_enabled = auth_service.has_users(app.state.sessions)  # sign-in switches on with the first account
         app.state.throttle = auth_service.Throttle(app.state.sessions)
+        app.state.started_at = datetime.now(timezone.utc)
         app.state.runner = Runner(app.state.sessions, workers)
         app.state.designer = Designer()
         app.state.computer = Computer(get_provider)
@@ -67,6 +70,9 @@ def create_app(database_url: str | None = None, workers: int | None = None) -> F
             if not request.app.state.auth_enabled and path.startswith("/api/users"):
                 # while sign-in is off, the first account may only come from /api/auth/setup, never from the open endpoint
                 return JSONResponse({"detail": "Create the first account with setup before managing accounts"}, status_code=403)
+            if path == "/api/health":  # for load balancers and uptime checks: says only ok or degraded, so it needs no sign-in
+                status = diagnostics.health(request.app)
+                return JSONResponse(status, status_code=200 if status["status"] == "ok" else 503)
             if request.app.state.auth_enabled and not path.startswith("/api/auth/"):
                 user = request.state.user
                 if not user:

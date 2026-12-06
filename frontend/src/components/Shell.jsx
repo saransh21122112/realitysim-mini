@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { IoAlbumsOutline, IoArchiveOutline, IoCubeOutline, IoFlaskOutline, IoHomeOutline, IoPeopleOutline, IoPersonOutline, IoShieldCheckmarkOutline, IoSparkles, IoStatsChartOutline } from "react-icons/io5";
+import { IoAlbumsOutline, IoArchiveOutline, IoCubeOutline, IoFlaskOutline, IoHomeOutline, IoPeopleOutline, IoPulseOutline, IoPersonOutline, IoShieldCheckmarkOutline, IoSparkles, IoStatsChartOutline } from "react-icons/io5";
 import { api, count, errorText, format } from "../lib/api.js";
 import { color, linesSpec } from "../lib/charts.js";
 import { Button, Chart, Readout, Status, Table } from "./ui.jsx";
@@ -8,12 +8,12 @@ import { Detail } from "./Observatory.jsx";
 import { Running } from "./ResultsSheet.jsx";
 
 const NAV = [["home", "Home", IoHomeOutline], ["library", "Simulation Library", IoAlbumsOutline],
-  ["workbench", "Workbench", IoCubeOutline], ["lab", "Experiment Lab", IoFlaskOutline], ["decisions", "Decision Intelligence", IoStatsChartOutline], ["audit", "Audit history", IoShieldCheckmarkOutline], ["saved", "Saved runs", IoArchiveOutline], ["studio", "Model Studio", IoSparkles]];
+  ["workbench", "Workbench", IoCubeOutline], ["lab", "Experiment Lab", IoFlaskOutline], ["decisions", "Decision Intelligence", IoStatsChartOutline], ["audit", "Audit history", IoShieldCheckmarkOutline], ["diagnostics", "System diagnostics", IoPulseOutline], ["saved", "Saved runs", IoArchiveOutline], ["studio", "Model Studio", IoSparkles]];
 
 export function NavRail({ page, onPage, online }) {
   const { user, enabled, setupNeeded, signOut } = useAuth();
   const admin = user?.role === "admin";
-  const items = [...NAV.filter(([id]) => id !== "audit" || !enabled || admin),
+  const items = [...NAV.filter(([id]) => !["audit", "diagnostics"].includes(id) || !enabled || admin),
     ...(setupNeeded || admin ? [["accounts", setupNeeded ? "Protect this instance" : "Accounts", IoPeopleOutline]] : []),
     ...(user ? [["account", "My account", IoPersonOutline]] : [])];
   return (
@@ -171,6 +171,39 @@ export function Audit({ onError }) {
       {!rows ? <p className="muted">Loading</p> : rows.length === 0 ? <p className="muted">Nothing recorded yet.</p> :
         <Table head={["When", "Action", "What happened", "Actor"]} rows={rows.map((r) => [new Date(r.at).toLocaleString(),
           ACTIONS[r.action] ?? r.action, r.summary, r.actor])} />}
+    </main>
+  );
+}
+
+const duration = (s) => s < 90 ? `${s} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
+const webgl = () => { try { return Boolean(document.createElement("canvas").getContext("webgl2") || document.createElement("canvas").getContext("webgl")); } catch { return false; } };
+
+/** What this instance is running on: server, database, runner and this browser. Nothing secret is ever shown. */
+export function Diagnostics({ onError }) {
+  const [d, setD] = useState(null);
+  const load = () => api("/api/diagnostics").then(setD, (e) => onError(errorText(e)));
+  useEffect(() => { load(); }, []);
+  const quality = localStorage.getItem("realitysim.quality") ?? "medium";
+  return (
+    <main className="page">
+      <h1>System diagnostics</h1>
+      <p className="muted">A snapshot of this instance. It never shows passwords, tokens or connection secrets.</p>
+      <Button onClick={load}>Refresh</Button>
+      {!d ? <p className="muted">Loading</p> : <>
+        <h2>Server</h2>
+        <Readout rows={[["Running for", duration(d.uptime_s)], ["Started", new Date(d.started_at).toLocaleString()], ["Python", d.python], ["Platform", d.platform]]} />
+        <h2>Database</h2>
+        <Readout rows={[["Kind", d.database.kind], ["Where", d.database.where], ["Reachable", d.database.reachable ? "Yes" : "No"], ["Response time", `${d.database.latency_ms} ms`],
+          ...Object.entries(d.counts).map(([k, v]) => [k.replaceAll("_", " "), count(v)])]} />
+        <h2>Experiments</h2>
+        <Readout rows={[["Simulation workers", d.runner.workers], ["In progress now", d.runner.experiments_in_progress]]} />
+        <h2>Sign-in</h2>
+        <Readout rows={[["Sign-in required", d.auth.enabled ? "Yes" : "No: anyone who can reach this server can use it"],
+          ...Object.entries(d.auth.active_accounts_by_role).map(([role, n]) => [`Active ${role} accounts`, n])]} />
+      </>}
+      <h2>This browser</h2>
+      <Readout rows={[["3D graphics (WebGL)", webgl() ? "Available" : "Not available: the 3D world cannot start"], ["3D quality setting", quality],
+        ["Colour theme", document.documentElement.dataset.theme]]} />
     </main>
   );
 }

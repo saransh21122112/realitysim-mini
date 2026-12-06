@@ -17,6 +17,7 @@ from ..llm.providers import ProviderError, get_provider, load_config
 from ..schemas.experiment import ApproveIn, ChatIn, CommandIn, DesignIn, ExperimentIn
 from ..services.command import interpret
 from ..services import auth as auth_service
+from ..services import diagnostics
 from ..services.audit import record
 from .auth import who
 from ..services.computer import build_context
@@ -166,6 +167,11 @@ def audit_history(request: Request, limit: int = Query(200, ge=1, le=1000)):
         rows = s.scalars(select(AuditEvent).order_by(AuditEvent.id.desc()).limit(limit)).all()
     return [{"id": r.id, "at": r.at.isoformat(), "actor": r.actor, "action": r.action, "subject_id": r.subject_id,
              "summary": r.summary, "detail": r.detail} for r in rows]
+
+
+@router.get("/api/diagnostics")
+def instance_diagnostics(request: Request):
+    return diagnostics.snapshot(request.app)
 
 
 @router.post("/api/interpret")
