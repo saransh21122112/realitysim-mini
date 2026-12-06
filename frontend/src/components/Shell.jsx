@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { IoAlbumsOutline, IoArchiveOutline, IoCubeOutline, IoFlaskOutline, IoHomeOutline, IoPeopleOutline, IoShieldCheckmarkOutline, IoSparkles, IoStatsChartOutline } from "react-icons/io5";
+import { IoAlbumsOutline, IoArchiveOutline, IoCubeOutline, IoFlaskOutline, IoHomeOutline, IoPeopleOutline, IoPersonOutline, IoShieldCheckmarkOutline, IoSparkles, IoStatsChartOutline } from "react-icons/io5";
 import { api, count, errorText, format } from "../lib/api.js";
 import { color, linesSpec } from "../lib/charts.js";
 import { Button, Chart, Readout, Status, Table } from "./ui.jsx";
@@ -14,7 +14,8 @@ export function NavRail({ page, onPage, online }) {
   const { user, enabled, setupNeeded, signOut } = useAuth();
   const admin = user?.role === "admin";
   const items = [...NAV.filter(([id]) => id !== "audit" || !enabled || admin),
-    ...(setupNeeded || admin ? [["accounts", setupNeeded ? "Protect this instance" : "Accounts", IoPeopleOutline]] : [])];
+    ...(setupNeeded || admin ? [["accounts", setupNeeded ? "Protect this instance" : "Accounts", IoPeopleOutline]] : []),
+    ...(user ? [["account", "My account", IoPersonOutline]] : [])];
   return (
     <nav id="rail" aria-label="Main">
       <b className="wordmark">REALITYSIM</b>

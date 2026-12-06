@@ -24,7 +24,7 @@ def create_app(database_url: str | None = None, workers: int | None = None) -> F
     async def lifespan(app: FastAPI):
         app.state.sessions = make_session_factory(database_url)
         app.state.auth_enabled = auth_service.has_users(app.state.sessions)  # sign-in switches on with the first account
-        app.state.throttle = auth_service.Throttle()
+        app.state.throttle = auth_service.Throttle(app.state.sessions)
         app.state.runner = Runner(app.state.sessions, workers)
         app.state.designer = Designer()
         app.state.computer = Computer(get_provider)
@@ -60,6 +60,8 @@ def create_app(database_url: str | None = None, workers: int | None = None) -> F
         request.state.user = None
         path = request.url.path
         if path.startswith("/api/"):
+            if not request.app.state.auth_enabled and auth_service.has_users(request.app.state.sessions):
+                request.app.state.auth_enabled = True  # another process (or a direct insert) created the first account
             request.state.user = auth_service.user_for(request.app.state.sessions, request.cookies.get(auth_service.COOKIE)) \
                 if getattr(request.app.state, "sessions", None) else None
             if not request.app.state.auth_enabled and path.startswith("/api/users"):

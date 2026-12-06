@@ -92,3 +92,35 @@ export function Accounts({ onError }) {
     </main>
   );
 }
+
+/** Change your own password. Your other sessions end; this one carries on. */
+export function MyAccount({ onError }) {
+  const { user } = useAuth();
+  const [form, setForm] = useState({ current: "", new: "", again: "" });
+  const [done, setDone] = useState(false);
+  const set = (k) => (e) => { setDone(false); setForm({ ...form, [k]: e.target.value }); };
+  const mismatch = form.again !== "" && form.new !== form.again;
+  const submit = async (e) => {
+    e.preventDefault();
+    try {
+      await api("/api/auth/password", { method: "POST", body: { current: form.current, new: form.new } });
+      setForm({ current: "", new: "", again: "" });
+      setDone(true);
+    } catch (err) { onError(errorText(err)); setForm({ ...form, current: "" }); }
+  };
+  return (
+    <main className="page narrow">
+      <h1>My account</h1>
+      <p className="muted">Signed in as <b>{user?.username}</b> ({user?.role}).</p>
+      <h2>Change password</h2>
+      <form onSubmit={submit}>
+        <Field label="Current password" type="password" autoComplete="current-password" value={form.current} onChange={set("current")} />
+        <Field label="New password (at least 10 characters)" type="password" autoComplete="new-password" value={form.new} onChange={set("new")} />
+        <Field label="New password again" type="password" autoComplete="new-password" value={form.again} onChange={set("again")} />
+        {mismatch && <p role="alert" className="bad">The two new passwords do not match.</p>}
+        {done && <p role="status" className="good">Password changed. Your other sessions have been signed out.</p>}
+        <Button type="submit" className="primary" disabled={!form.current || form.new.length < 10 || form.new !== form.again}>Change password</Button>
+      </form>
+    </main>
+  );
+}

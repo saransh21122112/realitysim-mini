@@ -159,6 +159,34 @@ Sign-in is **off until you create the first account** (Accounts page, "Protect t
 password, with roles viewer, analyst and admin, and an audit history that names who did what. Accounts are stored in the local database.
 Keep the server on your own computer or a network you trust: it has no HTTPS of its own, and passwords travel in plain text without it.
 
+### Optional: Turso as the database
+
+By default everything is stored in `data/realitysim.db`. To use a [Turso](https://turso.tech) database instead, install the driver and set two
+variables before starting the server (put them in a gitignored `.env`, never in the repository):
+
+```bash
+uv venv --python 3.13 && uv pip install -r requirements.txt -r requirements-turso.txt   # the driver has no Python 3.14 build yet
+export REALITYSIM_TURSO_URL="libsql://<your-db>.turso.io"
+export REALITYSIM_TURSO_TOKEN="<token from: turso db tokens create <your-db>>"
+```
+
+The names are specific on purpose: other tools use `TURSO_DATABASE_URL`, and this app never reads those, so it cannot write into another
+project's database. `DATABASE_URL` (any SQLAlchemy URL) still takes priority. Tables are created on first start.
+Tested against a local libSQL file; a hosted Turso database has not been tested yet.
+
+### Optional: HTTPS behind a proxy
+
+The server speaks plain HTTP. For anything beyond your own machine, put a TLS proxy in front, for example Caddy:
+
+```
+realitysim.example.com {
+    reverse_proxy 127.0.0.1:8000
+}
+```
+
+and start the server with `TRUST_PROXY=1 ALLOWED_HOSTS=realitysim.example.com`. The session cookie is then marked `Secure` when the proxy says the
+request was HTTPS. Without `TRUST_PROXY=1` that header is ignored, so a client cannot fake it.
+
 ## Use it end to end
 
 ```mermaid
@@ -303,5 +331,5 @@ downloading.
 **Speed (older measurement, before timed changes were added):** on a 10-core Mac, 100,000 runs per plan took 9 to
 53 s for four topics and about 7.5 minutes for fleet.
 
-**Not built:** single sign-on, password recovery by email, HTTPS, per-workspace data separation, real maps or traffic data, a distributed job queue, WebGPU, AI-written
+**Not built:** single sign-on, password recovery by email, built-in HTTPS (use a proxy), per-workspace data separation, real maps or traffic data, a distributed job queue, WebGPU, AI-written
 Python models, cloud hosting. Docker (`docker compose up --build`) and PostgreSQL are untested.
